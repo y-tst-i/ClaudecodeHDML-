@@ -363,6 +363,7 @@ window.claude?.use?.('downloads').then((d) => { downloads = d; }).catch(() => {}
 $('saveNote').textContent = coarse ? '画像を長押ししても保存できます。' : '';
 $('save').onclick = async () => {
   const filename = `${COMPANY.en.toLowerCase()}-card.png`;
+  if (!downloads && window.claude?.use) downloads = await window.claude.use('downloads').catch(() => null);
   if (downloads) {
     const blob = await new Promise((r) => app.cardCanvas.toBlob(r, 'image/png'));
     try { await downloads.save({ filename, data: blob }); } catch (e) { if (e?.code !== 'declined') $('saveNote').textContent = '保存できませんでした。画像を長押しするか、右クリックで保存してください。'; }
