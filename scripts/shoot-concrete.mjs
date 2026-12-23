@@ -16,7 +16,7 @@ const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromi
 const VIEWS = { mobile: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 } };
 const only = process.argv[3]?.split(',');
 const SHOTS = [
-  ['intro', '', 2.5], ['pour', '?at=pour', 2.5], ['compact', '?at=compact', 2.5], ['stamp', '?at=stamp', 2.5], ['demold', '?at=demold', 2.5], ['reveal', '?at=reveal', 2.5],
+  ['intro', '', 2.5], ['pour', '?at=pour', 2.5], ['compact', '?at=compact', 2.5], ['stamp', '?at=stamp', 2.5], ['steam', '?at=steam', 2.2], ['demold', '?at=demold', 2.5], ['reveal', '?at=reveal', 2.5],
   ['y2026', '?at=century&year=2026', 2.5], ['y2034', '?at=century&year=2034', 2.5], ['y2061', '?at=century&year=2061', 2.5], ['y2100', '?at=century&year=2100', 2.5], ['end', '?at=end', 4.5],
 ].filter(([k]) => !only || only.includes(k));
 const errors = [], files = [];

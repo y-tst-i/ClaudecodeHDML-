@@ -253,12 +253,13 @@ function frame(now) {
 function jump(key) {
   A.initAudio(false); updateSound(); show(null);
   const set = (mode) => { app.mode = mode; cam.from = cam.to = POSES[mode]; cam.t0 = -10; };
-  if (['compact', 'stamp', 'demold', 'reveal'].includes(key)) { S.level = 1; S.pourT = -5; }
+  if (['compact', 'stamp', 'steam', 'demold', 'reveal'].includes(key)) { S.level = 1; S.pourT = -5; }
   if (key === 'pour') { set('pour'); S.hopper = true; S.level = 0.55; S.pouring = true; }
   if (key === 'compact') { set('compact'); S.vibOn = true; }
   if (key === 'stamp') { set('stamp'); S.compact = 1.05; app.popLeft = 0; app.name = 'さえき'; fontsReady.then(() => W.setStamp('さえき')); app.stampAt = -5; }
   if (key === 'demold' || key === 'reveal') { S.compact = 1.05; fontsReady.then(() => W.setStamp('さえき')); app.name = 'さえき'; app.stampAt = -5; S.swapped = true; set('demold'); }
   if (key === 'reveal') { S.lift = 1.6; S.liftDone = -10; set('reveal'); }
+  if (key === 'steam') { S.level = 1; S.pourT = -5; S.compact = 1.05; app.name = 'さえき'; fontsReady.then(() => W.setStamp('さえき')); app.stampAt = -5; set('stamp'); goSteam(); }
   if (key === 'century' || key === 'end') {
     fontsReady.then(() => W.setStamp('さえき')); app.name = 'さえき'; app.stampAt = -5; S.swapped = true; S.lift = 1.6; S.scene = 'site'; S.installAt = -20; set('century');
     S.year = Number(params.get('year') ?? (key === 'end' ? 2126 : 2026));
@@ -267,6 +268,7 @@ function jump(key) {
   }
 }
 window.__app = {
+  scene: W.scene,
   state: () => ({ t, mode: app.mode, level: S.level, compact: S.compact, bubbles: W.bubblesLeft(), lift: S.lift, year: S.year, camSettled: t - cam.t0 > cam.dur + 0.2, audio: A.audioInfo() }),
   setYear: (y) => { S.year = y; },
 };

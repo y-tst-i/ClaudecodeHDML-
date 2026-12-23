@@ -226,8 +226,9 @@ export function createWorld(renderer, L) {
   const sr = mulberry32(3);
   const steamGroup = new THREE.Group(); factory.add(steamGroup);
   for (let i = 0; i < STEAM; i++) {
-    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: L.steam, transparent: true, depthWrite: false, opacity: 0 }));
-    steamGroup.add(m); steam.push({ m, a: sr() * 6.28, r: 0.6 + sr() * 2.4, sp: 0.4 + sr() * 0.7, s: 1.2 + sr() * 2.2, ph: sr() });
+    // 奥行きの判定はしない（型枠と交わったところに硬い線が出るため）。湯気は手前にふんわり重ねる
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: L.steam, transparent: true, depthWrite: false, depthTest: false, opacity: 0 }));
+    m.renderOrder = 3; steamGroup.add(m); steam.push({ m, a: sr() * 6.28, r: 0.6 + sr() * 2.4, sp: 0.4 + sr() * 0.7, s: 1.2 + sr() * 2.2, ph: sr() });
   }
   const DUST = 40, dust = [];
   for (let i = 0; i < DUST; i++) {
@@ -409,8 +410,8 @@ export function createWorld(renderer, L) {
   function setStamp(name) { stampMat.map?.dispose(); stampMat.map = stampCanvas(name, L.stampInk); stampMat.needsUpdate = true; S.stampName = name; }
 
   function updateFactory(t) {
-    const L = S.level;
-    fill.scale.y = Math.max(0.0001, L * LEN * (1 + (S.pouring ? Math.sin(t * 18) * 0.004 : 0)));
+    const lv = S.level;
+    fill.scale.y = Math.max(0.0001, lv * LEN * (1 + (S.pouring ? Math.sin(t * 18) * 0.004 : 0)));
     fill.visible = !S.swapped;
     stampTop.position.y = fill.scale.y * 1.012 + 0.004; stampTop.visible = !S.swapped;
     // 流し込み
@@ -429,7 +430,7 @@ export function createWorld(renderer, L) {
     }
     splash.instanceMatrix.needsUpdate = true;
     // 気泡：締固めの進み（compact）で、順にはじける。まだのものは、上面でゆっくり膨らんだりしぼんだり
-    const showBub = L > 0.98 && !S.swapped;
+    const showBub = lv > 0.98 && !S.swapped;
     for (let i = 0; i < BUB; i++) {
       const b = bubbles[i], k = (S.compact - b.at) / 0.04;   // 0〜1：はじける途中
       let s = 0, ringS = 0, ringA = 0;
@@ -481,19 +482,19 @@ export function createWorld(renderer, L) {
     // 揺れ（地震）
     const shake = quake * 0.09;
     site.position.set(Math.sin(t * 41) * shake, Math.sin(t * 37 + 1) * shake * 0.4, 0);
-    for (const L of lots) {
+    for (const lot of lots) {
       let h = 0, col = null, build = 0;
-      for (const g of L.gens) {
+      for (const g of lot.gens) {
         if (Y < g.b || Y > g.d + 0.8) continue;
         const grow = smooth(g.b, g.b + 1.6, Y), down = 1 - smooth(g.d, g.d + 0.8, Y);
         h = g.h * grow * down; col = g.col; build = grow < 1 ? 1 - grow : 0;
       }
-      L.m.visible = h > 0.01; L.sc.visible = build > 0.02 && h > 0.01;
+      lot.m.visible = h > 0.01; lot.sc.visible = build > 0.02 && h > 0.01;
       if (h > 0.01) {
-        L.m.scale.set(L.w, h, L.d); if (col) L.mat.color.copy(col);
-        L.mat.map.repeat.set(1, Math.max(1, Math.round(h * 2)));
-        L.m.rotation.z = Math.sin(t * 9 + L.ph) * quake * 0.035;
-        L.sc.scale.set(L.w + 0.1, h + 0.25, L.d + 0.1);
+        lot.m.scale.set(lot.w, h, lot.d); if (col) lot.mat.color.copy(col);
+        lot.mat.map.repeat.set(1, Math.max(1, Math.round(h * 2)));
+        lot.m.rotation.z = Math.sin(t * 9 + lot.ph) * quake * 0.035;
+        lot.sc.scale.set(lot.w + 0.1, h + 0.25, lot.d + 0.1);
       }
     }
     for (const tr of trees) { const g = smooth(tr.at, tr.at + 18, Y); tr.g.visible = Y > tr.at; tr.g.scale.setScalar(0.35 + g * 1.1); tr.crown.rotation.z = Math.sin(t * 2 + tr.at) * 0.05 * (1 + typh * 4); }
