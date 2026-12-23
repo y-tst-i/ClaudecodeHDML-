@@ -369,6 +369,8 @@ $('save').onclick = async () => {
     try { await downloads.save({ filename, data: blob }); } catch (e) { if (e?.code !== 'declined') $('saveNote').textContent = '保存できませんでした。画像を長押しするか、右クリックで保存してください。'; }
     return;
   }
+  // claude.ai の中なのに保存の仕組みが使えない（共有リンクで開いた人など）：ページからのダウンロードは止められるので、手で保存してもらう
+  if (window.claude?.use) { $('saveNote').textContent = 'ここでは保存ボタンが使えません。画像を長押しするか、右クリックで保存してください。'; return; }
   const a = document.createElement('a');
   a.download = filename; a.href = app.cardCanvas.toDataURL('image/png');
   document.body.appendChild(a); a.click(); a.remove();
