@@ -5,7 +5,9 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const out = process.argv[2] ?? 'out/recruit-concrete/shots';
-const html = await readFile('out/recruit-concrete/index.html');
+// LOOK=gallery のように選ぶと、その見た目の書き出しを使う
+const LOOK = process.env.LOOK && process.env.LOOK !== 'orange' ? `-${process.env.LOOK}` : '';
+const html = await readFile(`out/recruit-concrete${LOOK}/index.html`);
 const server = createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end(html); });
 await new Promise((r) => server.listen(0, r));
 const url = `http://localhost:${server.address().port}/`;

@@ -4,9 +4,12 @@
 // 名前の入力に備えて、ひらがな・カタカナ・英数字はすべて入れる。漢字の名前は端末の書体で出る。
 import { readFile, writeFile, mkdir, readdir, unlink } from 'node:fs/promises';
 
+// css：どの CSS に入れるか。fonts-extra.css は試作C（雰囲気違い）だけが読む
 const FONTS = [
-  { family: 'Zen Maru Gothic', weights: [700], file: 'maru' },
-  { family: 'Zen Kaku Gothic New', weights: [400, 500, 700], file: 'kaku' },
+  { family: 'Zen Maru Gothic', weights: [700], file: 'maru', css: 'fonts.css' },
+  { family: 'Zen Kaku Gothic New', weights: [400, 500, 700], file: 'kaku', css: 'fonts.css' },
+  { family: 'Zen Old Mincho', weights: [600], file: 'mincho', css: 'fonts-extra.css' },
+  { family: 'IBM Plex Mono', weights: [500], file: 'mono', css: 'fonts-extra.css', ascii: true },
 ];
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 
@@ -29,10 +32,11 @@ for (const f of await readdir('recruit/src/fonts')) await unlink(`recruit/src/fo
 // 文字が多すぎると Google は text= を無視して普通の分割CSSを返す。400字ずつに分けて取り、同じ書体名で並べる
 const CHUNK = 400, chunks = [];
 for (let i = 0; i < chars.length; i += CHUNK) chunks.push(chars.slice(i, i + CHUNK));
-let css = '/* scripts/fetch-recruit-fonts.mjs が作る。手で直さない */\n';
+const css = { 'fonts.css': '/* scripts/fetch-recruit-fonts.mjs が作る。手で直さない */\n', 'fonts-extra.css': '/* scripts/fetch-recruit-fonts.mjs が作る。手で直さない */\n' };
 for (const f of FONTS) {
   for (const w of f.weights) {
-    for (const [ci, part] of chunks.entries()) {
+    const parts = f.ascii ? [Array.from({ length: 95 }, (_, i) => String.fromCodePoint(32 + i)).join('')] : chunks;
+    for (const [ci, part] of parts.entries()) {
       const url = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(f.family)}:wght@${w}&display=swap&text=${encodeURIComponent(part)}`;
       const res = await fetch(url, { headers: { 'user-agent': UA } });
       if (!res.ok) throw new Error(`${f.family} ${w}: ${res.status}`);
@@ -43,9 +47,9 @@ for (const f of FONTS) {
       const name = `${f.file}-${w}-${ci}.woff2`;
       await writeFile(`recruit/src/fonts/${name}`, bin);
       const range = [...new Set([...part].map((c) => c.codePointAt(0)))].map((c) => `U+${c.toString(16)}`).join(',');
-      css += `@font-face { font-family: "${f.family}"; font-weight: ${w}; font-display: swap; src: url("./fonts/${name}") format("woff2"); unicode-range: ${range}; }\n`;
+      css[f.css] += `@font-face { font-family: "${f.family}"; font-weight: ${w}; font-display: swap; src: url("./fonts/${name}") format("woff2"); unicode-range: ${range}; }\n`;
       console.log('✓', name, `${(bin.length / 1024).toFixed(0)}KB`);
     }
   }
 }
-await writeFile('recruit/src/fonts.css', css);
+for (const [name, text] of Object.entries(css)) await writeFile(`recruit/src/${name}`, text);

@@ -1,7 +1,10 @@
 import '../../recruit/src/fonts.css';
+import '../../recruit/src/fonts-extra.css';
 import './style.css';
 import * as THREE from 'three';
 import { createWorld, EVENTS, WEIGHT_T, smooth, clamp01 } from './scene.js';
+import { LOOKS } from './looks.js';
+import { createPost } from './post.js';
 import * as A from '../../recruit/src/audio.js';
 
 // サンプルC「百年」：コンクリート製品をひとつ、つくって、埋めて、100年見届ける。
@@ -10,15 +13,20 @@ import * as A from '../../recruit/src/audio.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
+// 見た目（ビルド時に LOOK で決まる。開発中は ?look= でも切り替えられる）
+const LOOK = LOOKS[params.get('look')] ?? LOOKS[typeof __LOOK__ !== 'undefined' ? __LOOK__ : 'orange'] ?? LOOKS.orange;
+document.documentElement.dataset.look = LOOK.id;
+document.querySelector('meta[name="theme-color"]')?.setAttribute('content', LOOK.theme);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 let dpr = Math.min(devicePixelRatio || 1, 2);
 renderer.setPixelRatio(dpr);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = LOOK.shadows; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = LOOK.tone === 'none' ? THREE.NoToneMapping : THREE.NeutralToneMapping; renderer.toneMappingExposure = LOOK.exposure;
 $('stage').appendChild(renderer.domElement);
-const W = createWorld(renderer), S = W.S;
+const W = createWorld(renderer, LOOK), S = W.S;
 const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 200);
-function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+const post = createPost(renderer, W.scene, camera, LOOK);
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); post?.setSize(innerWidth, innerHeight, dpr); }
 addEventListener('resize', resize); resize();
 
 // ---------- カメラ：見たい範囲（半径 R）が画面に収まる距離 ----------
@@ -236,7 +244,7 @@ function frame(now) {
   $('vibe').classList.toggle('on', app.mode === 'compact' && S.vibRate > 0.12);
   W.update(t);
   updateCamera();
-  renderer.render(W.scene, camera);
+  if (post) post.render(); else renderer.render(W.scene, camera);
   requestAnimationFrame(frame);
 }
 

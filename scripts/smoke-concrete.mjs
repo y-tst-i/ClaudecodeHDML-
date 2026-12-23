@@ -5,8 +5,10 @@ import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
-const out = 'out/recruit-concrete/smoke';
-const html = await readFile('out/recruit-concrete/index.html');
+const out = `out/recruit-concrete${process.env.LOOK && process.env.LOOK !== 'orange' ? `-${process.env.LOOK}` : ''}/smoke`;
+// LOOK=gallery のように選ぶと、その見た目の書き出しを使う
+const LOOK = process.env.LOOK && process.env.LOOK !== 'orange' ? `-${process.env.LOOK}` : '';
+const html = await readFile(`out/recruit-concrete${LOOK}/index.html`);
 const server = createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end(html); });
 await new Promise((r) => server.listen(0, r));
 const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });

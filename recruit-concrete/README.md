@@ -35,3 +35,22 @@ node scripts/shoot-concrete.mjs  # 撮影 → out/recruit-concrete/shots/sheet.p
 node scripts/smoke-concrete.mjs  # 本当にマウスで操作して最後まで進める
 ```
 `?at=pour|compact|stamp|demold|reveal|century|end`（century は `&year=2061` のように年も）で途中から開ける。
+
+## 雰囲気違い（同じ体験・見た目だけ別）
+
+`src/looks.js` に見た目の設定をまとめています。体験の流れ・操作・音は4つとも共通です。
+
+| LOOK | 名前 | 中身 |
+|---|---|---|
+| `orange` | オレンジ | 最初の版。オレンジの世界の模型 |
+| `gallery` | 打ち放し | 明るいグレーの建築写真。白い建築模型の街、明朝の見出し |
+| `blueprint` | 設計図 | 紺の紙に白い線。深さと面の向きの変わり目を線にする仕上げ（`src/post.js`）と寸法線 |
+| `riso` | リソグラフ | ピンクと青の2色刷り。色を2つのインクの濃さに分けて網点で刷る仕上げ（`src/post.js`） |
+
+```bash
+npm run concrete:looks                     # 4つとも書き出す → out/recruit-concrete{,-gallery,-blueprint,-riso}/index.html
+LOOK=riso node scripts/shoot-concrete.mjs out/recruit-concrete-riso/shots/v1   # 撮る
+LOOK=riso node scripts/smoke-concrete.mjs  # 通しで動かす
+```
+
+開発中は `npm run concrete` のあと `?look=gallery` のように付けると切り替えられます。
