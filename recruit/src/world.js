@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { figureCanvases, FIG_W, FIG_H } from './people.js';
 
 // 飛び出す絵本の街。紙（生成り・クラフト）とインク（輪郭）だけで描き、背景はテーマのオレンジで揃える。
 // 絵は t と状態（建物ごとの立ち上がった時刻など）だけで決まる。乱数は mulberry32 の種から。
@@ -125,26 +126,32 @@ function makeFactory() {
   const win = []; windows(win, 2.4, 1.6, 0.55, 0.55, 1, 4, 'z', 0.26, 0.3);
   return { geo: mergeGeometries(parts), win, w: 2.4, d: 1.6, h: 2.4 };
 }
-// 立っている人（紙の切り絵）。kind で髪形と持ち物を変える
-function makeFigure(kind) {
-  const depth = 0.07, ex = (shape) => new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -depth / 2);
-  const body = new THREE.Shape();
-  const bw = [0.26, 0.3, 0.25][kind], bh = [0.78, 0.86, 0.74][kind];
-  body.moveTo(-bw, 0); body.lineTo(bw, 0); body.lineTo(bw * 0.95, bh * 0.82);
-  body.quadraticCurveTo(bw * 0.9, bh, 0, bh); body.quadraticCurveTo(-bw * 0.9, bh, -bw * 0.95, bh * 0.82); body.lineTo(-bw, 0);
-  const head = new THREE.Shape(); head.absarc(0, 0, 0.19, 0, Math.PI * 2, false);
-  const hair = new THREE.Shape();
-  if (kind === 0) { hair.absarc(0, 0, 0.215, -0.25, Math.PI + 0.25, false); hair.lineTo(-0.21, -0.18); hair.lineTo(-0.12, -0.02); hair.lineTo(0.12, -0.02); hair.lineTo(0.21, -0.18); }
-  else if (kind === 1) { hair.absarc(0, 0.02, 0.2, 0.15, Math.PI - 0.15, false); }
-  else { hair.absarc(0, 0.01, 0.21, -0.1, Math.PI + 0.1, false); }
-  const parts = [part(ex(body), [PAL.paper, PAL.kraft, PAL.paper][kind]), part(ex(head), PAL.paper, M(0, bh + 0.2, 0)),
-    part(ex(hair), PAL.roofInk, M(0, bh + 0.22, 0.012))];
-  for (const ex0 of [-0.065, 0.065]) parts.push(part(new THREE.CylinderGeometry(0.022, 0.022, 0.02, 8).rotateX(Math.PI / 2), PAL.ink, M(ex0, bh + 0.17, 0.045)));
-  if (kind === 2) { const t = new THREE.Shape(); t.absarc(0, 0, 0.09, 0, Math.PI * 2, false); parts.push(part(ex(t), PAL.roofInk, M(0.22, bh + 0.24, 0.012))); }
-  if (kind === 0) parts.push(part(box(0.32, 0.22, 0.04), PAL.roofInk, M(0, bh * 0.32, 0.07)));
-  if (kind === 1) parts.push(part(box(0.18, 0.26, 0.1), PAL.kraftDark, M(bw + 0.06, bh * 0.15, 0)));
-  if (kind === 2) parts.push(part(new THREE.TorusGeometry(0.21, 0.025, 4, 12, Math.PI), PAL.roofInk, M(0, bh + 0.22, 0.05)));
-  return { geo: mergeGeometries(parts), win: [], w: 0.6, d: 0.1, h: bh + 0.42 };
+// 立っている人：紙人形。表に人物を刷った板（絵は people.js）＋後ろの支え（斜めの紙の脚）。板は絵で切り抜く
+function makeFigureStand() {
+  const leg = box(0.26, 0.82, 0.025).applyMatrix4(new THREE.Matrix4().makeRotationX(-0.42)).translate(0, 0, -0.03);
+  return { geo: mergeGeometries([part(leg, PAL.kraft)]), win: [], w: 0.8, d: 0.12, h: 1.55 };
+}
+
+// 紙の繊維：細かな粒＋短い繊維の線。種から作るので毎回同じ
+function makePaperTexture() {
+  const N = 256, c = document.createElement('canvas'); c.width = c.height = N;
+  const x = c.getContext('2d'), r = mulberry32(31);
+  x.fillStyle = '#808080'; x.fillRect(0, 0, N, N);
+  const img = x.getImageData(0, 0, N, N), d = img.data;
+  for (let i = 0; i < N * N; i++) { const v = 128 + (r() - 0.5) * 60; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; }
+  x.putImageData(img, 0, 0);
+  x.lineCap = 'round';
+  for (let i = 0; i < 900; i++) {
+    const px = r() * N, py = r() * N, a = r() * Math.PI, l = 3 + r() * 14, light = r() < 0.5;
+    x.strokeStyle = light ? `rgba(255,255,255,${0.12 + r() * 0.2})` : `rgba(0,0,0,${0.08 + r() * 0.14})`;
+    x.lineWidth = 0.6 + r() * 0.8;
+    for (const o of [[0, 0], [N, 0], [-N, 0], [0, N], [0, -N]]) {   // 端をまたいで描いて、つなぎ目を消す
+      x.beginPath(); x.moveTo(px + o[0], py + o[1]); x.quadraticCurveTo(px + o[0] + Math.cos(a) * l * 0.5 + (r() - 0.5) * 3, py + o[1] + Math.sin(a) * l * 0.5, px + o[0] + Math.cos(a) * l, py + o[1] + Math.sin(a) * l); x.stroke();
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4;
+  return t;
 }
 
 // ---------- 島 ----------
@@ -188,7 +195,39 @@ export function createWorld({ shadowSize = 2048 } = {}) {
 
   const grad = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 170, 170, 170, 255, 255, 255, 255, 255]), 3, 1);
   grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
-  const toon = (opts) => new THREE.MeshToonMaterial({ gradientMap: grad, ...opts });
+  // 紙とペン：面には紙の繊維（世界の座標から3方向に貼る）、暗い面にはペンの斜線。
+  // 斜線は画面に対して一定の間隔で、1秒12コマでわずかにずらす（輪郭の震えと同じ手描きのリズム）
+  const paperTex = makePaperTexture();
+  const ink = { uPaper: { value: paperTex }, uPx: { value: 1 }, uTime: { value: 0 }, uInk: { value: new THREE.Color(PAL.ink) }, uHatch: { value: 1 } };
+  const toon = (opts) => {
+    const m = new THREE.MeshToonMaterial({ gradientMap: grad, ...opts });
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, ink);
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec3 vWNrm;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vWNrm = normalize(mat3(modelMatrix) * objectNormal);');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', `#include <common>
+          varying vec3 vWPos; varying vec3 vWNrm;
+          uniform sampler2D uPaper; uniform float uPx; uniform float uTime; uniform vec3 uInk; uniform float uHatch;`)
+        .replace('#include <opaque_fragment>', `
+          {
+            vec3 an = abs(normalize(vWNrm)); an /= (an.x + an.y + an.z);
+            float fib = texture2D(uPaper, vWPos.zy * 0.45).r * an.x + texture2D(uPaper, vWPos.xz * 0.45).r * an.y + texture2D(uPaper, vWPos.xy * 0.45).r * an.z;
+            outgoingLight *= 0.9 + 0.16 * fib;
+            float base = max(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)), 0.05);
+            float lit = dot(outgoingLight, vec3(0.299, 0.587, 0.114)) / base;
+            float f = floor(uTime * 12.0);
+            vec2 px = gl_FragCoord.xy / uPx + vec2(fract(sin(f * 12.9898) * 43758.5) * 3.0, 0.0);
+            float d = abs(fract((px.x + px.y) / 5.0) - 0.5) * 5.0;              // 斜線までの距離（画面の点）
+            float line = 1.0 - smoothstep(0.35, 1.05, d);
+            float dark = 1.0 - smoothstep(0.62, 0.8, lit);                         // いちばん暗い段だけ
+            outgoingLight = mix(outgoingLight, uInk, line * dark * 0.42 * uHatch);
+          }
+          #include <opaque_fragment>`);
+    };
+    return m;
+  };
   const bodyMat = toon({ vertexColors: true });
 
   // 輪郭：裏返した殻。太さは「カメラからの距離 × 一定」で画面上ほぼ一定。1秒12コマでわずかに震わせる（手描きの線）
@@ -226,6 +265,44 @@ export function createWorld({ shadowSize = 2048 } = {}) {
     const s = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), shadowMat);
     s.position.set(0.7, -2.4, 0.9); islands.add(s);
   }
+  // 海：島のまわりに切り紙の段を2枚重ねる（外へ行くほど低く、背景のオレンジに近い）。ゆっくり上下する
+  const offsetPts = (pts, dd) => pts.map(([x, z], i) => {
+    const [ax, az] = pts[(i + pts.length - 1) % pts.length], [bx, bz] = pts[(i + 1) % pts.length];
+    let nx = bz - az, nz = -(bx - ax); const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
+    const sgn = inPoly(pts, x + nx * 0.01, z + nz * 0.01) ? -1 : 1;           // 外向きにそろえる
+    return [x + sgn * nx * dd, z + sgn * nz * dd];
+  });
+  const tiers = [];
+  const TIER = [{ d0: 0.0, d1: 0.9, y: -0.95, c: '#FF5A2C', n: '#3C1409' }, { d0: 0.7, d1: 1.9, y: -1.6, c: '#FF5226', n: '#351107' }];
+  [mainPts, westPts].forEach((pts, k) => TIER.forEach((tr, j) => {
+    const toV = (q) => q.map(([x, z]) => new THREE.Vector2(x, -z));
+    const shape = new THREE.Shape(toV(offsetPts(pts, tr.d1)));
+    shape.holes.push(new THREE.Path(toV(offsetPts(pts, tr.d0 + 0.02))));
+    const g = new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: false, curveSegments: 1 }).rotateX(-Math.PI / 2);
+    const grp = new THREE.Group();
+    const mat = toon({ color: tr.c });
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true;
+    grp.add(m, new THREE.Mesh(outlineGeo(g), outlineMat));
+    grp.userData = { y: tr.y + k * 0.04, ph: k * 1.3 + j * 2.1, mat, day: new THREE.Color(tr.c), night: new THREE.Color(tr.n) };
+    islands.add(grp); tiers.push(grp);
+  }));
+
+  // 雲の影：雲そのものは描かず（文字やボタンに重なるので）、影だけが街の上をゆっくり流れる
+  const cloudGeo = (() => {
+    const sh = new THREE.Shape(), bumps = [[-1.1, 0.0, 0.55], [-0.45, 0.35, 0.7], [0.35, 0.45, 0.8], [1.05, 0.1, 0.55]];
+    sh.moveTo(-1.65, -0.25);
+    for (const [cx, cy, rr] of bumps) sh.absarc(cx, cy, rr, Math.PI * 0.95, Math.PI * 0.05, true);
+    sh.lineTo(1.6, -0.25); sh.lineTo(-1.65, -0.25);
+    return new THREE.ShapeGeometry(sh, 8).rotateX(-Math.PI / 2);
+  })();
+  const cloudMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
+  const CLOUDS = [{ x: -6, y: 9, z: -3, s: 2.2, v: 0.22 }, { x: 9, y: 9, z: 2.5, s: 1.8, v: 0.18 }];
+  const clouds = CLOUDS.map((c) => {
+    const g = new THREE.Mesh(cloudGeo, cloudMat); g.castShadow = true; g.renderOrder = -1;
+    g.scale.setScalar(c.s); scene.add(g);
+    return { g, ...c };
+  });
+
   const onLand = (x, z, margin = 0.6) => (inPoly(mainPts, x, z) && distPoly(mainPts, x, z) > margin) || (inPoly(westPts, x, z) && distPoly(westPts, x, z) > margin);
 
   // 道（クラフト紙の帯）と広場
@@ -281,7 +358,18 @@ export function createWorld({ shadowSize = 2048 } = {}) {
   });
   // 人（広場）
   const FIG_SPOTS = [[1.0, 4.6, 0.25], [2.1, 3.9, 0.0], [3.1, 4.7, -0.25]];
-  const figures = FIG_SPOTS.map(([x, z, yaw], i) => add(makeFigure(i), x, z, yaw, { name: `figure${i}`, kind: 'figure' }));
+  const figures = FIG_SPOTS.map(([x, z, yaw], i) => {
+    const b = add(makeFigureStand(), x, z, yaw, { name: `figure${i}`, kind: 'figure' });
+    const { front, back } = figureCanvases(i), H = 1.62, W = H * FIG_W / FIG_H;
+    const tex = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+    for (const [c, ry] of [[front, 0], [back, Math.PI]]) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H).translate(0, H / 2 - 0.03, 0), toon({ map: tex(c), alphaTest: 0.5 }));
+      m.rotation.y = ry; m.position.z = ry ? -0.004 : 0.004; m.castShadow = true; m.receiveShadow = true;
+      b.inner.add(m);
+    }
+    b.cards = b.inner.children.slice(-2); b.portrait = front;
+    return b;
+  });
   // あなたの建物（問いに答えるたびに1つ立つ。オレンジ＝画面で唯一の差し色）
   const YOUR_SPOTS = [[5.6, 4.7], [6.9, 3.2], [4.4, 6.0]];
   const yours = [
@@ -383,23 +471,35 @@ export function createWorld({ shadowSize = 2048 } = {}) {
     const k = clamp01((t - b.activeAt) / 0.55);
     const rise = b.activeAt === Infinity ? 0 : easeOutBack(k);
     const bt = S.bounce.get(b);
-    const bounce = bt !== undefined && t - bt < 0.5 ? Math.sin(((t - bt) / 0.5) * Math.PI) * 0.12 : 0;
+    // 弾む：伸びて、縮んで、揺れが収まる（体積を保つように横は逆に動く）
+    const bk = bt === undefined ? 1 : clamp01((t - bt) / 0.6);
+    const bounce = bk < 1 ? Math.sin(bk * Math.PI * 2.5) * (1 - bk) * 0.16 : 0;
     b.hinge.rotation.x = -(1 - rise) * (Math.PI / 2);
     const depth = 0.05 + 0.95 * smooth(0.25, 0.85, rise);
-    b.inner.scale.set(1, 1 + bounce, depth);
+    b.inner.scale.set(1 - bounce * 0.5, 1 + bounce, depth * (1 - bounce * 0.5));
     b.inner.position.z = (b.d / 2) * depth;
     b.rise = rise;
     b.yawG.visible = !(b.activeAt === Infinity && (b.kind === 'yours' || b.kind === 'figure'));
   }
 
   function update(t) {
-    outlineMat.uniforms.uTime.value = t;
+    outlineMat.uniforms.uTime.value = t; ink.uTime.value = t;
     const n = S.night;
     scene.background.copy(bgDay).lerp(bgNight, n);
     shadowMat.color.set(PAL.shadow).lerp(new THREE.Color(PAL.nightShadow), n);
     sun.intensity = 1.75 * (1 - n * 0.82);
     amb.intensity = 1.45 * (1 - n * 0.5);
     amb.color.set('#ffc6b0').lerp(new THREE.Color('#d0806a'), n);
+
+    for (const tr of tiers) {
+      const u = tr.userData;
+      tr.position.y = u.y + Math.sin(t * 0.7 + u.ph) * 0.07;
+      u.mat.color.copy(u.day).lerp(u.night, n);
+    }
+    for (const c of clouds) {
+      const x = ((c.x + 16 + t * c.v) % 32 + 32) % 32 - 16;                    // 端まで行ったら反対から
+      c.g.position.set(x, c.y, c.z);
+    }
 
     for (const b of buildings) {
       poseBuilding(b, t);
@@ -496,7 +596,7 @@ export function createWorld({ shadowSize = 2048 } = {}) {
 
   return {
     scene, buildings, hub, tower, factory, flagged, figures, yours, beams, car, BRIDGE, S, outlineMat,
-    hubTop, flagTop, onLand, burst, update,
+    hubTop, flagTop, onLand, burst, update, ink,
     visionSet: buildings.filter((b) => b.vision),
   };
 }

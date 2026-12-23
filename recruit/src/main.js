@@ -241,7 +241,7 @@ function pressWork(e, p) {
   if (j === 2 && S.flicker) {
     const b = S.flicker.b, s = toScreen(V(b.x, b.h * 0.55, b.z));
     if (Math.hypot(s.x - e.clientX, s.y - e.clientY) < (coarse ? 72 : 56)) {
-      S.fixed.push({ b, t0: t }); S.bounce.set(b, t); world.burst(t, b.x, b.h, b.z, PAL.glow); A.chime(S.fixed.length);
+      S.fixed.push({ b, t0: t }); S.bounce.set(b, t); world.burst(t, b.x, b.h, b.z, PAL.glow); A.chime(S.fixed.length); buzz(14);
       S.flicker = null; app.nextFlickAt = t + 0.55;
       if (S.fixed.length === 5) { app.dayAt = t + 0.9; app.jobDoneAt = t + 2.4; hideHint(); }
     }
@@ -257,7 +257,7 @@ function releaseWork(e) {
     if (B.charge >= 1) {
       const k = B.placed.length, x = world.beams[k].userData.x;
       B.placed.push(t); B.charge = 0; B.releaseAt = undefined;
-      cam.shakeAt = t + 0.05; A.thunk(k); world.burst(t + 0.05, x, 0.1, world.BRIDGE.z, PAL.paper);
+      cam.shakeAt = t + 0.05; A.thunk(k); buzz(24); world.burst(t + 0.05, x, 0.1, world.BRIDGE.z, PAL.paper);
       if (B.placed.length === 3) { S.bridgeDoneAt = t; app.jobDoneAt = t + 3.9; hideHint(); }
     } else { B.releaseAt = t; B.releaseCharge = B.charge; }
   }
@@ -266,7 +266,7 @@ function releaseWork(e) {
     const near = Math.min(Math.hypot(h.x - e.clientX, h.y - e.clientY), Math.hypot(hb.x - e.clientX, hb.y - e.clientY)) < (coarse ? 88 : 72)
       || Math.hypot(S.drag.x - world.hub.x, S.drag.z - world.hub.z) < 2.0;
     if (near) {
-      S.links[i].at = t; world.flagged[i].linkAt = t; A.twang(i); world.burst(t, world.hubTop.x, world.hubTop.y, world.hubTop.z, PAL.paper);
+      S.links[i].at = t; world.flagged[i].linkAt = t; A.twang(i); buzz(16); world.burst(t, world.hubTop.x, world.hubTop.y, world.hubTop.z, PAL.paper);
       if (S.links.every((l) => l.at !== Infinity)) { app.jobDoneAt = t + 1.6; hideHint(); }
     } else S.retract = { i, from: V(S.drag.x, 0.3, S.drag.z), t0: t };
     S.drag = null;
@@ -301,6 +301,10 @@ function pressPeople(e) {
   app.seen.add(best); S.bounce.set(world.figures[best], t); A.pop(best * 2 + 3);
   $('personMeta').textContent = `${P.role}　${P.year}`;
   $('personName').textContent = P.name;
+  // 紙人形の上半身を切り出して、シートの上のふちから顔をのぞかせる
+  const f = world.figures[best];
+  if (!f.faceUrl) { const c = document.createElement('canvas'); c.width = 320; c.height = 320; c.getContext('2d').drawImage(f.portrait, 0, 0, 320, 320, 0, 0, 320, 320); f.faceUrl = c.toDataURL(); }
+  $('personFace').src = f.faceUrl;
   $('personQuote').textContent = P.quote;
   const all = app.seen.size === 3;
   $('personTip').textContent = all ? PEOPLE_TIP : `ほかの人もタップしてみてください（${app.seen.size} / 3）`;
@@ -379,16 +383,50 @@ $('replay').onclick = () => location.reload();
 
 // ---------- 操作 ----------
 const el = renderer.domElement;
+// 手応え：指を置いた所にインクの輪。大事な瞬間はスマホを短く震わせる（対応する端末だけ）
+const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* 震えない端末 */ } };
+function tapMark(x, y) {
+  const m = document.createElement('i'); m.className = 'tap'; m.style.left = `${x}px`; m.style.top = `${y}px`;
+  document.body.appendChild(m); m.addEventListener('animationend', () => m.remove());
+}
+// どこを触っても何か起きる：課題に使われなかったタップは、触った建物を弾ませる
+const bodies = world.buildings.map((b) => b.body);
+function buildingAt(e) {
+  ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
+  const hit = ray.intersectObjects(bodies, false)[0];
+  return hit && world.buildings.find((b) => b.body === hit.object && b.rise > 0.95);
+}
+function poke(e) {
+  const b = buildingAt(e); if (!b) return;
+  const bt = S.bounce.get(b); if (bt !== undefined && t - bt < 0.4) return;
+  S.bounce.set(b, t); A.pop(Math.floor((b.x + 12) / 2.2)); buzz(6);
+}
 el.addEventListener('pointerdown', (e) => {
   el.setPointerCapture(e.pointerId);
+  tapMark(e.clientX, e.clientY);
+  const before = { drag: S.drag, fixed: S.fixed.length, seen: app.panel };
   if (app.mode === 'vision') { lastSweep = null; const g = groundAt(e.clientX, e.clientY); if (g) sweep(g); }
   if (['build', 'connect', 'support'].includes(app.mode)) pressWork(e);
   if (app.mode === 'people') pressPeople(e);
+  const used = app.mode === 'build' || (app.mode === 'vision' && !app.vision.done) || S.drag !== before.drag || S.fixed.length !== before.fixed || app.panel !== before.seen;
+  if (!used) poke(e);
 });
 el.addEventListener('pointermove', (e) => {
   if (app.mode === 'vision' && (e.buttons || e.pointerType === 'mouse')) { const g = groundAt(e.clientX, e.clientY); if (g) sweep(g); }
   if (app.mode === 'connect') moveWork(e);
+  if (e.pointerType === 'mouse') el.style.cursor = cursorFor(e);
 });
+// パソコンのカーソル：触れる物の上では指の形
+function cursorFor(e) {
+  const near = (v, r) => { const s = toScreen(v); return Math.hypot(s.x - e.clientX, s.y - e.clientY) < r; };
+  if (app.panel === 'job' || app.panel === 'person') return '';
+  if (app.mode === 'vision' && !app.vision.done) return 'crosshair';
+  if (app.mode === 'build') return S.beam.placed.length < 3 ? 'pointer' : '';
+  if (app.mode === 'connect') return S.drag ? 'grabbing' : world.flagged.some((b, i) => S.links[i].at === Infinity && near(V(b.x, b.h * 0.6, b.z), 56)) ? 'grab' : '';
+  if (app.mode === 'support' && S.flicker) return near(V(S.flicker.b.x, S.flicker.b.h * 0.55, S.flicker.b.z), 56) ? 'pointer' : '';
+  if (app.mode === 'people') return world.figures.some((f) => near(V(f.x, f.h * 0.55, f.z), 80)) ? 'pointer' : '';
+  return '';
+}
 const up = (e) => { if (['build', 'connect'].includes(app.mode)) releaseWork(e); lastSweep = null; };
 el.addEventListener('pointerup', up);
 el.addEventListener('pointercancel', up);
@@ -420,11 +458,12 @@ function frame(now) {
     const yaw = p.yaw + (t - cam.t0) * 0.05;
     camera.position.set(p.x, p.y, p.z).add(V(Math.sin(yaw) * Math.cos(p.pitch), Math.sin(p.pitch), Math.cos(yaw) * Math.cos(p.pitch)).multiplyScalar(dist));
     camera.lookAt(p.x, p.y, p.z); camera.updateProjectionMatrix();
-    renderer.render(scene, camera);
+    world.ink.uPx.value = 1; renderer.render(scene, camera);
     const c = document.createElement('canvas'); c.width = SW; c.height = SH; c.getContext('2d').drawImage(el, 0, 0);
     renderer.setPixelRatio(dpr); resize(); updateCamera();
     const cb = snapshotCb; snapshotCb = null; cb(c);
   }
+  world.ink.uPx.value = renderer.getPixelRatio();
   renderer.render(scene, camera);
   updateHint();
   requestAnimationFrame(frame);

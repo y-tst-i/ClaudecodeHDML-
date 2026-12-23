@@ -6,5 +6,5 @@ export default defineConfig({
   root: 'recruit',
   base: './',
   plugins: [viteSingleFile()],
-  build: { outDir: '../out/recruit', emptyOutDir: true, assetsInlineLimit: 100_000_000, target: 'es2022' },
+  build: { outDir: '../out/recruit', emptyOutDir: false, assetsInlineLimit: 100_000_000, target: 'es2022' },
 });
