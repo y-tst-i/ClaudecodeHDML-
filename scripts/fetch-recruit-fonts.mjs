@@ -1,4 +1,4 @@
-// 採用サイト（recruit/）で使う文字だけを切り出した Web フォントを取ってきて recruit/src/fonts/ に置く。
+// 採用サイト（recruit/・recruit-light/・recruit-lens/）で使う文字だけを切り出した Web フォントを取ってきて recruit/src/fonts/ に置く。
 //   node scripts/fetch-recruit-fonts.mjs
 // 文章（content.js など）を変えたら、もう一度実行する（新しい文字が入るように）。
 // 名前の入力に備えて、ひらがな・カタカナ・英数字はすべて入れる。漢字の名前は端末の書体で出る。
@@ -10,7 +10,11 @@ const FONTS = [
 ];
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 
-const srcs = ['recruit/index.html', ...(await readdir('recruit/src')).filter((f) => f.endsWith('.js')).map((f) => `recruit/src/${f}`)];
+const srcs = [];
+for (const dir of ['recruit', 'recruit-light', 'recruit-lens']) {
+  const files = await readdir(`${dir}/src`).catch(() => null); if (!files) continue;
+  srcs.push(`${dir}/index.html`, ...files.filter((f) => f.endsWith('.js')).map((f) => `${dir}/src/${f}`));
+}
 let text = '';
 for (const f of srcs) text += await readFile(f, 'utf8');
 const set = new Set([...text].filter((c) => c.codePointAt(0) > 0x7f));

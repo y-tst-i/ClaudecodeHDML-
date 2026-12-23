@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0B0504">
+  <title>一本の線 — 最終面接の前に（試作）</title>
+  <meta name="claude:search" content="最終面接の前に学生へ送る、体験型の採用サイトの試作（サンプルB）。眠っている夜の大都市に、指で電線を引いて病院・学校・港へ灯りを届ける。3か所に届くと、街じゅうが地平線まで一斉に灯る。黒とオレンジの夜景、光のにじみ。架空の会社による試作。">
+</head>
+<body>
+  <div id="stage"></div>
+  <div id="vignette"></div>
+  <div id="ui">
+    <header id="bar">
+      <div id="brand"><span>NOKISHITA</span><span>最終面接の前に</span></div>
+      <button id="sound" class="btn ghost" type="button"></button>
+    </header>
+
+    <section id="intro" class="panel">
+      <p class="kicker">ノキシタ株式会社　最終面接のご案内</p>
+      <h1 id="introTitle"></h1>
+      <p class="body">駅から指で電線を引いて、街に灯りを届けてください。1分ほどで終わります。</p>
+      <div class="row"><button id="startSound" class="btn primary" type="button">灯りを届けにいく（音あり）</button><button id="startMute" class="btn" type="button">音なしで</button></div>
+      <p class="note">※ ノキシタ株式会社は架空の会社による試作です</p>
+    </section>
+
+    <div id="hud">
+      <div id="status"></div>
+      <div id="lit"><span id="count">0</span><span>棟に灯り</span></div>
+    </div>
+    <div id="meter"><div class="bar"></div><span id="meterText"></span></div>
+    <div id="hint"><span>ここから、指で線を引く</span><i></i></div>
+    <div id="toast"></div>
+
+    <section id="end" class="panel">
+      <p class="kicker">あなたが届けた灯り</p>
+      <h1 id="endTitle"></h1>
+      <dl>
+        <dt>引いた電線</dt><dd id="stLines"></dd>
+        <dt>灯った建物</dt><dd id="stLit"></dd>
+      </dl>
+      <p class="body">電気・水道・交通。ふだんは誰の目にも留まらない仕組みを、ソフトウェアと現場の両方からつくっています。最終面接では、あなたの話を聞かせてください。</p>
+      <div class="row"><button id="again" class="btn" type="button">もう一度</button></div>
+      <p class="note">※ ノキシタ株式会社は架空の会社による試作です</p>
+    </section>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
