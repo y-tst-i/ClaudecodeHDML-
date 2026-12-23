@@ -192,6 +192,8 @@ export function createWorld({ shadowSize = 2048 } = {}) {
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
   const amb = new THREE.AmbientLight('#ffc6b0', 1.45);
   scene.add(sun, sun.target, amb);
+  // 陸のものはすべて root に入れる（開いた瞬間、切り紙の段のあとに上から着地させる）
+  const root = new THREE.Group(); scene.add(root);
 
   const grad = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 170, 170, 170, 255, 255, 255, 255, 255]), 3, 1);
   grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
@@ -254,7 +256,7 @@ export function createWorld({ shadowSize = 2048 } = {}) {
   // 島（2つ。あいだの切れ目に橋を架ける）
   const mainPts = blob(2, 0, 8.6, 7.4, 11, (x, z) => [Math.max(x, -2.4 + 0.06 * Math.sin(z * 2.1)), z]);
   const westPts = blob(-8.1, 0.6, 3.8, 4.7, 23, (x, z) => [Math.min(x, -5.2 + 0.06 * Math.sin(z * 1.7)), z]);
-  const islands = new THREE.Group(); scene.add(islands);
+  const islands = new THREE.Group(); root.add(islands);
   const groundMats = [toon({ color: PAL.paper }), toon({ color: PAL.kraft })];
   const shadowMat = new THREE.MeshBasicMaterial({ color: PAL.shadow });
   for (const pts of [mainPts, westPts]) {
@@ -284,7 +286,7 @@ export function createWorld({ shadowSize = 2048 } = {}) {
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true;
     grp.add(m, new THREE.Mesh(outlineGeo(g), outlineMat));
     grp.userData = { y: tr.y + k * 0.04, ph: k * 1.3 + j * 2.1, mat, day: new THREE.Color(tr.c), night: new THREE.Color(tr.n) };
-    islands.add(grp); tiers.push(grp);
+    scene.add(grp); tiers.push(grp); grp.userData.j = j;
   }));
 
   // 雲の影：雲そのものは描かず（文字やボタンに重なるので）、影だけが街の上をゆっくり流れる
@@ -299,7 +301,7 @@ export function createWorld({ shadowSize = 2048 } = {}) {
   const CLOUDS = [{ x: -6, y: 9, z: -3, s: 2.2, v: 0.22 }, { x: 9, y: 9, z: 2.5, s: 1.8, v: 0.18 }];
   const clouds = CLOUDS.map((c) => {
     const g = new THREE.Mesh(cloudGeo, cloudMat); g.castShadow = true; g.renderOrder = -1;
-    g.scale.setScalar(c.s); scene.add(g);
+    g.scale.setScalar(c.s); root.add(g);
     return { g, ...c };
   });
 
@@ -312,10 +314,10 @@ export function createWorld({ shadowSize = 2048 } = {}) {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const m = new THREE.Mesh(new THREE.BoxGeometry(len + 0.5, 0.02, 0.5), roadMat);
     m.position.set((a[0] + b[0]) / 2, 0.01, (a[1] + b[1]) / 2); m.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]);
-    m.receiveShadow = true; scene.add(m);
+    m.receiveShadow = true; root.add(m);
   }
   const plaza = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.025, 2.6), roadMat);
-  plaza.position.set(2.0, 0.012, 4.4); plaza.receiveShadow = true; scene.add(plaza);
+  plaza.position.set(2.0, 0.012, 4.4); plaza.receiveShadow = true; root.add(plaza);
 
   // ---------- 建物を並べる ----------
   const buildings = [];
@@ -331,7 +333,7 @@ export function createWorld({ shadowSize = 2048 } = {}) {
       winMat = new THREE.MeshBasicMaterial({ color: PAL.win });
       inner.add(new THREE.Mesh(mergeGeometries(spec.win), winMat));
     }
-    scene.add(yawG);
+    root.add(yawG);
     const b = { ...opt, yawG, hinge, inner, body, winMat, x, z, w: spec.w, d: spec.d, h: spec.h, activeAt: Infinity };
     buildings.push(b);
     return b;
@@ -403,26 +405,113 @@ export function createWorld({ shadowSize = 2048 } = {}) {
     const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1, 4).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: PAL.ink }));
     cable.scale.y = 14; g.add(m, o, cable);
     g.userData = { x: BRIDGE.x0 + segW * (i + 0.5), cable };
-    g.visible = false; scene.add(g);
+    g.visible = false; root.add(g);
     return g;
   });
   for (const x of [BRIDGE.x0 + segW, BRIDGE.x0 + segW * 2]) {
     const p = new THREE.Mesh(part(box(0.14, 2.4, 0.5), PAL.roofInk), bodyMat);
-    p.position.set(x, -2.55, BRIDGE.z); scene.add(p);
+    p.position.set(x, -2.55, BRIDGE.z); root.add(p);
   }
   const car = new THREE.Group();
   {
     const g = mergeGeometries([part(box(0.55, 0.2, 0.34), PAL.roofInk, M(0, 0.06, 0)), part(box(0.3, 0.16, 0.3), PAL.paper, M(-0.04, 0.26, 0))]);
     car.add(new THREE.Mesh(g, bodyMat), new THREE.Mesh(outlineGeo(g), outlineMat));
-    car.visible = false; scene.add(car);
+    car.visible = false; root.add(car);
+  }
+
+  // ---------- 街の暮らし：街が立ち上がったあと、いつも少しだけ動いている ----------
+  // 車：道を行ったり来たり（端で止まって向きを変える）。人：道ばたを歩く。煙・鳥・塔の灯り
+  const life = new THREE.Group(); root.add(life);
+  const carColors = [[PAL.paper, PAL.roofInk], [PAL.kraft, PAL.ink], [PAL.roofInk, PAL.paper], [PAL.paper, PAL.kraftDark], [PAL.kraftDark, PAL.paper]];
+  // 広場へ行く道（2）は車も人も使わない：社員の紙人形の前を横切るので
+  const cars = [[0, 0.12, 0.0], [1, 0.1, 0.4], [3, 0.14, 0.7], [4, 0.11, 0.2], [0, 0.09, 0.55]].map(([ri, v, ph], i) => {
+    const [body, top] = carColors[i];
+    const g = mergeGeometries([part(box(0.46, 0.16, 0.26), body, M(0, 0.05, 0)), part(box(0.24, 0.13, 0.22), top, M(-0.04, 0.21, 0)),
+      ...[-0.15, 0.15].flatMap((x) => [-0.13, 0.13].map((z) => part(new THREE.CylinderGeometry(0.055, 0.055, 0.04, 8).rotateX(Math.PI / 2), PAL.ink, M(x, 0.055, z))))]);
+    const grp = new THREE.Group(), m = new THREE.Mesh(g, bodyMat); m.castShadow = true;
+    grp.add(m, new THREE.Mesh(outlineGeo(g), outlineMat)); grp.scale.setScalar(0); life.add(grp);
+    return { grp, road: ROADS[ri], v, ph, lane: i % 2 ? 0.12 : -0.12 };
+  });
+  const walkerGeo = (c) => mergeGeometries([part(new THREE.CylinderGeometry(0.07, 0.09, 0.26, 7).translate(0, 0.13, 0), c), part(new THREE.SphereGeometry(0.085, 8, 6), PAL.paper, M(0, 0.34, 0)), part(new THREE.SphereGeometry(0.088, 8, 6, 0, Math.PI * 2, 0, 1.3), PAL.ink, M(0, 0.355, 0))]);
+  const walkers = [[0, 0.04, 0.1], [1, 0.035, 0.6], [3, 0.05, 0.3], [3, 0.04, 0.85], [4, 0.045, 0.45], [1, 0.03, 0.15], [0, 0.05, 0.7]].map(([ri, v, ph], i) => {
+    const g = walkerGeo([PAL.roofInk, PAL.kraftDark, PAL.ink, PAL.kraft][i % 4]);
+    const grp = new THREE.Group(), m = new THREE.Mesh(g, bodyMat); m.castShadow = true;
+    grp.add(m, new THREE.Mesh(outlineGeo(g), outlineMat)); grp.scale.setScalar(0); life.add(grp);
+    return { grp, road: ROADS[ri], v, ph, side: i % 2 ? 0.36 : -0.36 };
+  });
+  // 往復：0..1 を行って戻る。端では少し止まる（車がその場で向きを変える）
+  const pingpong = (u) => { const k = ((u % 2) + 2) % 2, x = k < 1 ? k : 2 - k; return { x: smooth(0.04, 0.96, x), dir: k < 1 ? 1 : -1, turn: Math.min(x, 1 - x) }; };
+  const alongRoad = (road, x, off) => {
+    const [a, b] = road, dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
+    return { x: a[0] + dx * x - (dz / l) * off, z: a[1] + dz * x + (dx / l) * off, yaw: -Math.atan2(dz, dx), len: l };
+  };
+  // 煙：工場の煙突から紙の丸が昇って膨らむ（5つを1つの式で）
+  const chim = new THREE.Vector3(0.85, 2.4, -0.55).applyAxisAngle(V(0, 1, 0), 0.15).add(V(-8.4, 0, -1.4));
+  const puffGeo = part(new THREE.IcosahedronGeometry(0.22, 1), PAL.paper);
+  const puffs = [0, 1, 2, 3, 4].map(() => { const g = new THREE.Group(); g.add(new THREE.Mesh(puffGeo, bodyMat), new THREE.Mesh(outlineGeo(puffGeo), outlineMat)); g.scale.setScalar(0); life.add(g); return g; });
+  // 鳥：紙を折った「へ」の字。羽ばたきながら空を横切る
+  const wingGeo = new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0.38, 0.06), new THREE.Vector2(0.1, 0.16)]));
+  const wingMat = new THREE.MeshBasicMaterial({ color: PAL.ink, side: THREE.DoubleSide });
+  const birds = [0, 1, 2, 3, 4].map((i) => {
+    const g = new THREE.Group(), L = new THREE.Mesh(wingGeo, wingMat), R = new THREE.Mesh(wingGeo, wingMat);
+    L.rotation.x = -Math.PI / 2; R.rotation.x = -Math.PI / 2; R.scale.x = -1;
+    const lp = new THREE.Group(), rp = new THREE.Group(); lp.add(L); rp.add(R); g.add(lp, rp); life.add(g);
+    return { g, lp, rp, i };
+  });
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshBasicMaterial({ color: PAL.orange }));
+  beacon.position.set(tower.x, 5.85, tower.z); life.add(beacon);
+
+  function updateLife(t) {
+    const alive = t - S.aliveAt;
+    life.visible = alive > 0;
+    if (!life.visible) return;
+    cars.forEach((c, i) => {
+      const pp = pingpong(t * c.v * 3 / Math.hypot(c.road[1][0] - c.road[0][0], c.road[1][1] - c.road[0][1]) + c.ph);
+      const p = alongRoad(c.road, pp.x, c.lane * pp.dir);
+      const k = clamp01((alive - i * 0.25) / 0.5);
+      c.grp.scale.setScalar(k > 0 ? easeOutBack(k) : 0);
+      c.grp.position.set(p.x, 0.02 + Math.abs(Math.sin(t * 9 + i)) * 0.015, p.z);
+      // 端で向きを変える：止まっている間に半回転（端の手前と後で角度がつながるように）
+      const q = (Math.PI / 2) * (1 - smooth(0, 0.04, pp.turn)), far = pp.x > 0.5;
+      c.grp.rotation.y = p.yaw + (pp.dir > 0 ? (far ? q : -q) : Math.PI + (far ? -q : q));
+    });
+    walkers.forEach((w, i) => {
+      const pp = pingpong(t * w.v * 3 / Math.hypot(w.road[1][0] - w.road[0][0], w.road[1][1] - w.road[0][1]) + w.ph);
+      const p = alongRoad(w.road, pp.x, w.side);
+      const k = clamp01((alive - 0.6 - i * 0.18) / 0.5);
+      w.grp.scale.setScalar(k > 0 ? easeOutBack(k) : 0);
+      const step = t * 7 + i * 1.7;
+      w.grp.position.set(p.x, Math.abs(Math.sin(step)) * 0.06, p.z);
+      w.grp.rotation.set(0, p.yaw + (pp.dir > 0 ? -Math.PI / 2 : Math.PI / 2), Math.sin(step) * 0.08);
+    });
+    puffs.forEach((g, i) => {
+      const u = ((t * 0.32 + i / puffs.length) % 1 + 1) % 1;
+      const k = clamp01(alive / 0.8);
+      g.position.set(chim.x + u * 0.9 + Math.sin(u * 6 + i) * 0.12, chim.y + 0.1 + u * 1.9, chim.z - u * 0.3);
+      g.scale.setScalar(k * (0.45 + u * 1.1) * (1 - smooth(0.75, 1, u)));
+      g.rotation.set(u * 2, i, u);
+    });
+    birds.forEach((b) => { b.g.visible = S.birds; });
+    if (S.birds) birds.forEach((b) => {
+      const flock = b.i < 3 ? 0 : 1, period = flock ? 34 : 26, u = ((t + flock * 13) % period) / period;
+      const off = [[0, 0], [-0.7, 0.5], [-0.7, -0.5], [0, 0], [-0.6, 0.45]][b.i];
+      const x = -18 + u * 36 + off[0], z = (flock ? 5 : -6) + off[1] + Math.sin(u * 5) * 1.2;
+      b.g.position.set(x, (flock ? 7.5 : 8.5) + Math.sin(t * 1.3 + b.i) * 0.15, z);
+      b.g.rotation.y = 0.15 * Math.cos(u * 5);
+      const flap = Math.sin(t * 9 + b.i * 1.3) * 0.7;
+      b.lp.rotation.x = flap; b.rp.rotation.x = flap;
+    });
+    // 塔の灯り：ゆっくり点滅。夜ほどはっきり
+    beacon.visible = Math.sin(t * 2.4) > -0.2;
+    beacon.material.color.set(PAL.orange).lerp(new THREE.Color(PAL.glow), S.night * 0.6);
   }
 
   // ---------- 糸（つなぐ）：家 → 駅。たるんだ曲線をそのつど作る ----------
   const stringMat = new THREE.MeshBasicMaterial({ color: PAL.ink });
   const dotMat = new THREE.MeshBasicMaterial({ color: PAL.glow });
   const strings = flagged.map(() => {
-    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), stringMat); mesh.visible = false; scene.add(mesh);
-    const dots = [0, 1, 2].map(() => { const d = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), dotMat); d.visible = false; scene.add(d); return d; });
+    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), stringMat); mesh.visible = false; root.add(mesh);
+    const dots = [0, 1, 2].map(() => { const d = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), dotMat); d.visible = false; root.add(d); return d; });
     return { mesh, dots, curve: new THREE.QuadraticBezierCurve3(V(0, 0, 0), V(0, 0, 0), V(0, 0, 0)), key: '' };
   });
   const hubTop = V(hub.x + 0.9, 2.3, hub.z + 0.2);
@@ -430,12 +519,12 @@ export function createWorld({ shadowSize = 2048 } = {}) {
 
   // ---------- 印（輪）と紙吹雪 ----------
   const ringMat = new THREE.MeshBasicMaterial({ color: PAL.glow, transparent: true, depthWrite: false });
-  const rings = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(new THREE.RingGeometry(0.78, 1.0, 48).rotateX(-Math.PI / 2), ringMat.clone()); m.visible = false; scene.add(m); return m; });
+  const rings = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(new THREE.RingGeometry(0.78, 1.0, 48).rotateX(-Math.PI / 2), ringMat.clone()); m.visible = false; root.add(m); return m; });
   // 紙吹雪：すべての欠片を1つの式で動かす（6回分の出来事 × 24枚）
   const BITS = 24, EVENTS = 6;
   const bitMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   const bits = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.16, 0.1), bitMat, BITS * EVENTS);
-  bits.frustumCulled = false; scene.add(bits);
+  bits.frustumCulled = false; root.add(bits);
   const br = mulberry32(7), bitP = Array.from({ length: BITS }, () => ({ a: br() * 6.283, sp: 1.2 + br() * 2.2, up: 2.5 + br() * 3, spin: (br() - 0.5) * 16, tilt: br() * 3 }));
   const bursts = [];   // { t0, x, y, z, color }
   const bitColor = new THREE.Color();
@@ -444,6 +533,8 @@ export function createWorld({ shadowSize = 2048 } = {}) {
   // ---------- 状態（main.js が書き換える） ----------
   const S = {
     night: 0,
+    aliveAt: Infinity,
+    birds: false,                                   // 鳥を飛ばすか（文字のパネルに重なる場面では止める）                              // 街が立ち上がった時刻（ここから暮らしが動き出す）
     beam: { placed: [], charge: 0, held: false, show: false },
     bridgeDoneAt: Infinity,
     links: flagged.map(() => ({ at: Infinity })),   // 駅とつながった時刻
@@ -491,9 +582,13 @@ export function createWorld({ shadowSize = 2048 } = {}) {
     amb.intensity = 1.45 * (1 - n * 0.5);
     amb.color.set('#ffc6b0').lerp(new THREE.Color('#d0806a'), n);
 
+    updateLife(t);
+    // 開いた瞬間：外の段 → 内の段 → 島の順に、下から重なって着地する
+    const land = (d) => { const k = clamp01((t - d) / 0.9); return k >= 1 ? 0 : (1 - easeOutBack(k)) * -9; };
+    root.position.y = land(0.45);
     for (const tr of tiers) {
       const u = tr.userData;
-      tr.position.y = u.y + Math.sin(t * 0.7 + u.ph) * 0.07;
+      tr.position.y = u.y + Math.sin(t * 0.7 + u.ph) * 0.07 + land(u.j ? 0.05 : 0.22);
       u.mat.color.copy(u.day).lerp(u.night, n);
     }
     for (const c of clouds) {

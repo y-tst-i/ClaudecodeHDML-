@@ -1,0 +1,40 @@
+// 採用サイト（recruit/）で使う文字だけを切り出した Web フォントを取ってきて recruit/src/fonts/ に置く。
+//   node scripts/fetch-recruit-fonts.mjs
+// 文章（content.js など）を変えたら、もう一度実行する（新しい文字が入るように）。
+// 名前の入力に備えて、ひらがな・カタカナ・英数字はすべて入れる。漢字の名前は端末の書体で出る。
+import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
+
+const FONTS = [
+  { family: 'Zen Maru Gothic', weights: [700], file: 'maru' },
+  { family: 'Zen Kaku Gothic New', weights: [400, 500, 700], file: 'kaku' },
+];
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
+
+const srcs = ['recruit/index.html', ...(await readdir('recruit/src')).filter((f) => f.endsWith('.js')).map((f) => `recruit/src/${f}`)];
+let text = '';
+for (const f of srcs) text += await readFile(f, 'utf8');
+const set = new Set([...text].filter((c) => c.codePointAt(0) > 0x7f));
+for (let c = 0x20; c < 0x7f; c++) set.add(String.fromCodePoint(c));
+for (let c = 0x3041; c <= 0x30ff; c++) set.add(String.fromCodePoint(c));   // ひらがな・カタカナ
+for (const c of '、。・「」『』（）！？ー〜…　') set.add(c);
+const chars = [...set].sort().join('');
+console.log('文字数', set.size);
+
+await mkdir('recruit/src/fonts', { recursive: true });
+let css = '/* scripts/fetch-recruit-fonts.mjs が作る。手で直さない */\n';
+for (const f of FONTS) {
+  for (const w of f.weights) {
+    const url = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(f.family)}:wght@${w}&display=swap&text=${encodeURIComponent(chars)}`;
+    const res = await fetch(url, { headers: { 'user-agent': UA } });
+    if (!res.ok) throw new Error(`${f.family} ${w}: ${res.status}`);
+    const sheet = await res.text();
+    const m = sheet.match(/url\((https:[^)]+)\)/);
+    if (!m) throw new Error(`${f.family} ${w}: フォントの URL が見つからない`);
+    const bin = Buffer.from(await (await fetch(m[1], { headers: { 'user-agent': UA } })).arrayBuffer());
+    const name = `${f.file}-${w}.woff2`;
+    await writeFile(`recruit/src/fonts/${name}`, bin);
+    css += `@font-face { font-family: "${f.family}"; font-weight: ${w}; font-display: swap; src: url("./fonts/${name}") format("woff2"); }\n`;
+    console.log('✓', name, `${(bin.length / 1024).toFixed(0)}KB`);
+  }
+}
+await writeFile('recruit/src/fonts.css', css);

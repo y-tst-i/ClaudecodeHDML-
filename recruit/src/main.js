@@ -1,9 +1,11 @@
+import './fonts.css';
 import './style.css';
 import interUrl from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
 import * as THREE from 'three';
 import { createWorld, PAL, clamp01, smooth, easeInOut, mulberry32 } from './world.js';
 import * as A from './audio.js';
-import { drawCard } from './card.js';
+import { drawCard, cardFontsReady } from './card.js';
+import { drawStamp } from './stamp.js';
 import { COMPANY, STEPS, INTRO, VISION, JOBS, PEOPLE, PEOPLE_TIP, QUESTIONS, QUESTION_NOTE, CLOSING } from './content.js';
 
 // 最終面接の前に送る体験型サイト（試作）。6段階：はじめに → 目指す明日 → 仕事×3 → 人 → 問い → あなたのカード
@@ -46,7 +48,7 @@ const SHOTS = {
   support: { x: 1.6, y: 0, z: 0.0, yaw: 0.18, pitch: 0.95, fit: 17, p: [0.5, 0.5], l: [0.64, 0.5] },
   people: { x: 2.1, y: 0.75, z: 4.4, yaw: 0.08, pitch: 0.22, fit: 4.6, p: [0.5, 0.42], l: [0.64, 0.5] },
   questions: { x: 2.6, y: 0, z: 2.2, yaw: 0.6, pitch: 0.78, fit: 18, p: [0.5, 0.42], l: [0.68, 0.5] },
-  card: { x: -0.6, y: 0, z: 0.4, yaw: 0.55, pitch: 0.95, fit: 24, p: [0.5, 1.0], l: [0.68, 0.5] },
+  card: { x: -0.6, y: 0, z: 0.4, yaw: 0.55, pitch: 0.95, fit: 24, p: [0.5, 1.14], l: [0.68, 0.5] },
 };
 const SHEET_LIFT = 0.17;   // 下から紙が出ている間は、街を上へ寄せる
 const shotPose = (key, lift = 0) => { const s = SHOTS[key]; return { ...s, px: s.p[0], py: s.p[1] - lift, lx: s.l[0], ly: s.l[1] }; };
@@ -99,7 +101,30 @@ const app = {
 const queue = [];
 const later = (d, fn) => queue.push({ at: t + d, fn });
 
+// 見出しは1行ずつ下から出す（行ごとに少し遅らせる）。差し替えると新しい行がまた出てくる
+function lines(el, text) {
+  el.replaceChildren(...String(text).split('\n').map((l, i) => { const s = document.createElement('span'); s.className = 'ln'; s.style.setProperty('--i', i); s.append(...phrases(l)); return s; }));
+}
+// 見出しを文節ごとのまとまりにして、まとまりの途中では折り返さない（「良くす／る」を防ぐ）。
+// 単語に分け、助詞などの短いひらがな・句読点・かっこの閉じは前の語にくっつける
+const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('ja', { granularity: 'word' }) : null;
+function phrases(text) {
+  if (!seg) return [text];
+  const out = [];
+  for (const { segment: w } of seg.segment(text)) {
+    const glue = out.length && (/^[\u3041-\u309f]{1,3}$/.test(w) || /^[、。，．・！？」』）〜ー…]+$/.test(w) || /[「『（]$/.test(out[out.length - 1]));
+    if (glue) out[out.length - 1] += w; else out.push(w);
+  }
+  return out.map((w) => { const s = document.createElement('span'); s.className = 'ph'; s.textContent = w; return s; });
+}
+// 章が変わるとき、大きな番号と章の名前を一瞬だけ出す（操作はさえぎらない）
+function chapter(i, label) {
+  const c = $('chapter');
+  $('chNo').textContent = `0${i + 1}`; $('chName').textContent = label;
+  c.classList.remove('go'); void c.offsetWidth; c.classList.add('go');
+}
 function setStep(i, label) {
+  if (i > 0 && !jumping) chapter(i, label ?? STEPS[i]);
   app.step = i;
   $('stepNo').textContent = `0${i + 1} / 06`;
   $('stepName').textContent = label ?? STEPS[i];
@@ -129,13 +154,13 @@ function updateHint() {
 // ---------- 段階1：はじめに ----------
 $('introCompany').textContent = COMPANY.en;
 $('introKicker').textContent = INTRO.kicker;
-$('introTitle').textContent = INTRO.title;
+lines($('introTitle'), INTRO.title);
 $('introBody').textContent = INTRO.body;
 $('name').placeholder = INTRO.namePlaceholder;
 $('startSound').textContent = INTRO.startSound;
 $('startMute').textContent = INTRO.startMute;
 $('fictional').textContent = `※ ${COMPANY.legal}は${COMPANY.fictional}`;
-$('visionTitle').textContent = VISION.title;
+lines($('visionTitle'), VISION.title);
 $('visionBody').textContent = VISION.body;
 $('qNote').textContent = QUESTION_NOTE;
 $('save').textContent = CLOSING.save;
@@ -175,7 +200,7 @@ function updateVision() {
   const n = world.visionSet.filter((b) => b.activeAt !== Infinity).length, ratio = n / world.visionSet.length;
   hint.count = `${Math.round(ratio * 100)}%`;
   if (!app.vision.done && ratio >= 0.8) {
-    app.vision.done = true; hideHint();
+    app.vision.done = true; hideHint(); S.aliveAt = t + 1.4;
     const from = lastSweep ?? ISLAND_CENTER;
     for (const b of world.visionSet) if (b.activeAt === Infinity) b.activeAt = t + 0.15 + Math.hypot(b.x - from.x, b.z - from.z) * 0.06;
     app.vision.panelAt = t + 1.6;
@@ -275,9 +300,14 @@ function releaseWork(e) {
 function openJob(j) {
   const J = JOBS[j];
   $('jobNo').textContent = `仕事 ${j + 1} / 3`;
-  $('jobName').textContent = J.name; $('jobRole').textContent = J.role;
+  lines($('jobName'), J.name); $('jobRole').textContent = J.role;
   $('jobBody').textContent = J.body; $('jobJoy').textContent = J.joy; $('jobAsk').textContent = J.ask;
   $('like').setAttribute('aria-pressed', String(app.liked.has(J.key)));
+  // はんこ：やり遂げた印。シートが出て少ししてから押される（音と振動も同じ瞬間）
+  if (!app.stamps) app.stamps = JOBS.map((jj, i) => drawStamp(jj.name, i + 3));
+  $('jobStamp').removeAttribute('src');
+  requestAnimationFrame(() => { $('jobStamp').src = app.stamps[j].toDataURL(); });
+  later(0.45, () => { A.thunk(j + 2); buzz(18); });
   show('job'); A.rustle();
 }
 $('like').onclick = () => {
@@ -300,7 +330,7 @@ function pressPeople(e) {
   const P = PEOPLE[best];
   app.seen.add(best); S.bounce.set(world.figures[best], t); A.pop(best * 2 + 3);
   $('personMeta').textContent = `${P.role}　${P.year}`;
-  $('personName').textContent = P.name;
+  lines($('personName'), P.name);
   // 紙人形の上半身を切り出して、シートの上のふちから顔をのぞかせる
   const f = world.figures[best];
   if (!f.faceUrl) { const c = document.createElement('canvas'); c.width = 320; c.height = 320; c.getContext('2d').drawImage(f.portrait, 0, 0, 320, 320, 0, 0, 320, 320); f.faceUrl = c.toDataURL(); }
@@ -322,7 +352,7 @@ function goQuestions() {
 function renderQuestion() {
   const Q = QUESTIONS[app.qi];
   $('qNo').textContent = `問い ${app.qi + 1} / 3`;
-  $('qText').textContent = Q.q;
+  lines($('qText'), Q.q);
   const box = $('qOptions'); box.textContent = '';
   Q.options.forEach((o) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'opt'; b.textContent = o.label;
@@ -346,12 +376,14 @@ function goCard() {
   setStep(5); show(null); camTo('card', 2.0); app.mode = 'card'; A.setLayer(2); A.rustle();
   later(2.1, () => { snapshotCb = makeCard; });
 }
-function makeCard(snap) {
+async function makeCard(snap) {
+  await cardFontsReady();
   const c = drawCard({
     name: app.name,
     words: app.answers.map((a) => a.word),
     prompts: app.answers.map((a) => a.prompt),
     liked: JOBS.filter((j) => app.liked.has(j.key)).map((j) => j.key),
+    stamps: app.stamps ?? JOBS.map((jj, i) => drawStamp(jj.name, i + 3)),
     snapshot: snap,
   });
   app.cardCanvas = c;
@@ -446,6 +478,7 @@ function frame(now) {
   // 建物が立ち上がった瞬間に「ポン」（左から右へ音階）
   let pops = 0;
   for (const b of world.buildings) if (b.activeAt > prevT && b.activeAt <= t && pops < 3) { pops++; A.pop(Math.floor((b.x + 12) / 2.2) + (b.kind === 'yours' ? 3 : 0)); }
+  S.birds = ['build', 'connect', 'support', 'people'].includes(app.mode);
   world.update(t);
   updateCamera();
   // カード用の1コマ：街を画面の真ん中に置いて撮る（そのあと同じコマで、ふだんの構図で描き直す）
@@ -471,18 +504,21 @@ function frame(now) {
 
 // ---------- テスト・確認用 ----------
 // ?at=vision|build|connect|support|people|questions|card で、その段階の手前まで済ませた状態から始める
+let jumping = false;
 function jump(key) {
+  jumping = true;
   const order = ['vision', 'build', 'connect', 'support', 'people', 'questions', 'card'];
   const k = order.indexOf(key); if (k < 0) return;
   app.name = params.get('name') ?? '山田';
   A.initAudio(false); updateSoundBtn();
-  if (k >= 1) { for (const b of world.visionSet) b.activeAt = -10; app.vision.done = true; }
+  if (k >= 1) { for (const b of world.visionSet) b.activeAt = -10; app.vision.done = true; S.aliveAt = -10; }
   if (k >= 2) { S.beam.show = true; S.beam.placed = [-10, -10, -10]; S.bridgeDoneAt = -20; app.liked.add('build'); }
   if (k >= 3) { S.links.forEach((l, i) => { l.at = -10; world.flagged[i].linkAt = -10; }); }
   if (k >= 5) { world.figures.forEach((f) => { f.activeAt = -10; }); [0, 1, 2].forEach((i) => app.seen.add(i)); }
   if (k >= 6) { app.answers = QUESTIONS.map((q, i) => q.options[i === 2 ? 1 : 0]); world.yours.forEach((y) => { y.activeAt = -10; }); }
   ({ vision: goVision, build: () => goWork(0), connect: () => goWork(1), support: () => goWork(2), people: goPeople, questions: goQuestions, card: goCard })[key]();
   cam.t0 = -10; cam.from = shotPose(cam.to);
+  jumping = false;
 }
 
 window.__app = {
@@ -507,5 +543,7 @@ window.__app = {
 setStep(0);
 show('intro');
 cam.t0 = -10;
+// 開いてすぐ、目印の3つ（塔・駅・工場）だけ先に立ち上がる。残りは「なぞる」で
 if (params.get('at')) jump(params.get('at'));
+else [world.tower, world.hub, world.factory].forEach((b, i) => { b.activeAt = 1.5 + i * 0.25; });
 requestAnimationFrame(frame);

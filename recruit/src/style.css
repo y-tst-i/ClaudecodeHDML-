@@ -1,8 +1,9 @@
 /* UI は静かに：8の倍数 / ボタン高さ32px / 角丸なし / ホバーは色だけ / 英字の字間0。派手なのは街（場面）だけ。 */
 :root {
   --orange: #FF481B; --paper: #F3EBDD; --kraft: #D8C3A0; --sub: #7A5F42; --ink: #1A1614;
-  --jp: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic", YuGothic, Meiryo, sans-serif;
-  --en: "Inter Variable", "Inter", system-ui, sans-serif;
+  --jp: "Zen Kaku Gothic New", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic", YuGothic, Meiryo, sans-serif;
+  --en: "Zen Kaku Gothic New", system-ui, sans-serif;
+  --maru: "Zen Maru Gothic", var(--jp);
   --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -15,12 +16,12 @@ body { background: var(--orange); color: var(--ink); font-family: var(--jp); -we
 
 #ui { position: fixed; inset: 0; pointer-events: none; }
 #bar { position: absolute; top: var(--safe-t); left: 0; right: 0; height: 56px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; transition: color 0.6s; }
-#step { display: flex; gap: 16px; padding: 4px 8px; margin-left: -8px; background: var(--paper); font: 600 12px/16px var(--jp); }
+#step { display: flex; gap: 16px; padding: 4px 8px; margin-left: -8px; background: var(--paper); font: 700 12px/16px var(--jp); }
 #stepNo { font-family: var(--en); font-variant-numeric: tabular-nums; }
 body.night #hint { color: var(--paper); }
 body.night #hint .line { background: var(--paper); }
 
-.btn { height: 32px; padding: 0 16px; border: 1px solid var(--ink); border-radius: 0; background: transparent; color: var(--ink); font: 600 13px/1 var(--jp); letter-spacing: 0; cursor: pointer; transition: background-color 0.15s, color 0.15s; pointer-events: auto; white-space: nowrap; display: inline-flex; align-items: center; }
+.btn { height: 32px; padding: 0 16px; border: 1px solid var(--ink); border-radius: 0; background: transparent; color: var(--ink); font: 700 13px/1 var(--jp); letter-spacing: 0; cursor: pointer; transition: background-color 0.15s, color 0.15s; pointer-events: auto; white-space: nowrap; display: inline-flex; align-items: center; }
 .btn:hover { background: var(--ink); color: var(--paper); }
 .btn.primary { background: var(--ink); color: var(--paper); }
 .btn.primary:hover { background: var(--paper); color: var(--ink); }
@@ -35,10 +36,26 @@ body.night #hint .line { background: var(--paper); }
 .panel { position: absolute; top: calc(72px + var(--safe-t)); left: 24px; right: 24px; max-width: 400px; opacity: 0; visibility: hidden; transition: opacity 0.4s, visibility 0s 0.4s; }
 .panel.on { opacity: 1; visibility: visible; transition: opacity 0.5s 0.1s; }
 .panel.on .btn, .panel.on input { pointer-events: auto; }
-.kicker { display: flex; gap: 16px; font: 600 12px/16px var(--jp); }
+.kicker { display: flex; gap: 16px; font: 700 12px/16px var(--jp); }
 #introCompany { font-family: var(--en); }
-h1 { margin-top: 16px; font: 700 32px/44px var(--jp); white-space: pre-line; }
-h2 { font: 700 24px/32px var(--jp); white-space: pre-line; }
+h1 { margin-top: 16px; font: 700 32px/44px var(--maru); }
+h2 { font: 700 24px/32px var(--maru); }
+/* 日本語の折り返し：文節で切る（「良くす／る」のような切れ方をさせない） */
+h1, h2, .body, .quote, dd { word-break: auto-phrase; line-break: strict; text-wrap: pretty; }
+.ln { display: block; }
+.ph { white-space: nowrap; }
+#jobName .ln { display: inline-block; }
+.on .ln { animation: ln 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i) * 90ms + 120ms); }
+#intro .ln { animation-delay: calc(var(--i) * 90ms + 900ms); }
+/* はじめの画面：見出しのあと、説明 → 名前 → ボタン の順に出る */
+#intro.on > :not(h1) { animation: ln 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+#intro.on > .kicker { animation-delay: 0.75s; }
+#intro.on > .body { animation-delay: 1.35s; }
+#intro.on > .field { animation-delay: 1.5s; }
+#intro.on > .row { animation-delay: 1.62s; }
+#intro.on > .note { animation-delay: 1.74s; }
+@keyframes ln { from { opacity: 0; transform: translateY(14px); clip-path: inset(-8px 0 100% 0); } to { opacity: 1; transform: none; clip-path: inset(-8px 0 -8px 0); } }
+@media (prefers-reduced-motion: reduce) { .on .ln { animation: none; } }
 .body { margin-top: 16px; font: 400 14px/24px var(--jp); max-width: 360px; }
 .field { display: block; width: 100%; max-width: 320px; height: 40px; margin-top: 24px; border: 0; border-bottom: 1px solid var(--ink); border-radius: 0; background: transparent; color: var(--ink); font: 500 16px/24px var(--jp); outline: none; pointer-events: auto; }
 .field::placeholder { color: rgba(26, 22, 20, 0.55); }
@@ -51,18 +68,22 @@ h2 { font: 700 24px/32px var(--jp); white-space: pre-line; }
 .sheet.on { transform: none; pointer-events: auto; }
 #personFace { position: absolute; right: 16px; top: -72px; width: 112px; height: 112px; pointer-events: none; opacity: 0; transition: opacity 0.2s; }
 #person.on #personFace[src] { opacity: 1; transition-delay: 0.25s; }
+/* はんこ：シートが出たあと、上から押される */
+#jobStamp { position: absolute; right: 12px; top: 8px; width: 96px; height: 96px; pointer-events: none; opacity: 0; }
+#job.on #jobStamp[src] { animation: stamp 0.26s 0.42s cubic-bezier(0.3, 0, 0.6, 1) both; }
+@keyframes stamp { 0% { opacity: 0; transform: scale(1.9) rotate(10deg); } 70% { opacity: 1; transform: scale(0.94) rotate(-2deg); } 100% { opacity: 1; transform: none; } }
 .sheet .kicker { color: var(--sub); }
 .sheet h2 { margin-top: 8px; }
-.role { margin-left: 16px; font: 600 13px/32px var(--jp); color: var(--sub); }
+.role { margin-left: 16px; font: 700 13px/32px var(--jp); color: var(--sub); }
 .sheet .body { margin-top: 8px; }
 dl { margin-top: 16px; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; }
-dt { font: 600 12px/24px var(--jp); color: var(--sub); }
+dt { font: 700 12px/24px var(--jp); color: var(--sub); }
 dd { font: 500 14px/24px var(--jp); }
 .quote { margin-top: 16px; font: 500 16px/28px var(--jp); }
 .tip { margin-top: 16px; font: 500 12px/20px var(--jp); color: var(--sub); }
 .tip:empty { display: none; }
 .options { display: grid; gap: 8px; margin-top: 16px; }
-.opt { min-height: 48px; padding: 12px 16px; border: 1px solid var(--ink); border-radius: 0; background: transparent; color: var(--ink); font: 600 15px/24px var(--jp); text-align: left; cursor: pointer; transition: background-color 0.15s, color 0.15s; letter-spacing: 0; }
+.opt { min-height: 48px; padding: 12px 16px; border: 1px solid var(--ink); border-radius: 0; background: transparent; color: var(--ink); font: 700 15px/24px var(--jp); text-align: left; cursor: pointer; transition: background-color 0.15s, color 0.15s; letter-spacing: 0; }
 .opt:hover, .opt.picked { background: var(--ink); color: var(--paper); }
 .opt:disabled { cursor: default; }
 .opt:disabled:not(.picked) { opacity: 0.4; }
@@ -71,14 +92,14 @@ dd { font: 500 14px/24px var(--jp); }
 /* カード */
 #card { top: calc(56px + var(--safe-t)); bottom: 0; left: 0; right: 0; max-width: none; padding: 8px 24px calc(24px + var(--safe-b)); overflow-y: auto; }
 #card.on { pointer-events: auto; }
-#cardImg { display: block; width: 100%; max-width: 440px; height: auto; border: 2px solid var(--ink); }
+#cardImg { display: block; width: auto; max-width: min(100%, 440px); height: auto; max-height: calc(100dvh - 296px); border: 2px solid var(--ink); }
 
 /* 操作の案内：細い線で場所を指し、残りだけを出す */
 #hint { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity 0.3s; will-change: transform; }
 #hint.on { opacity: 1; }
 #hint .line { position: absolute; left: 0; bottom: 0; width: 1px; height: 48px; background: var(--ink); }
 #hint .line::after { content: ""; position: absolute; left: -3px; bottom: -3px; width: 7px; height: 7px; background: currentColor; }
-#hint .lab { position: absolute; left: 0; bottom: 56px; transform: translateX(-50%); display: flex; gap: 8px; padding: 4px 8px; background: var(--paper); color: var(--ink); font: 600 12px/16px var(--jp); white-space: nowrap; }
+#hint .lab { position: absolute; left: 0; bottom: 56px; transform: translateX(-50%); display: flex; gap: 8px; padding: 4px 8px; background: var(--paper); color: var(--ink); font: 700 12px/16px var(--jp); white-space: nowrap; }
 #hint .count { font-family: var(--en); font-variant-numeric: tabular-nums; }
 
 /* 横長（パソコン）：文字は左の列、街は右に寄せる */
@@ -96,3 +117,16 @@ dd { font: 500 14px/24px var(--jp); }
 body.night .tap { border-color: var(--paper); }
 @keyframes tap { from { transform: scale(0.3); opacity: 0.9; } to { transform: scale(1.4); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .tap { display: none; } }
+
+/* 章の切り替え：大きな番号が下から出て、少し置いて上へ抜ける */
+#chapter { position: absolute; left: 24px; top: calc(72px + var(--safe-t)); display: flex; flex-direction: column; gap: 8px; opacity: 0; pointer-events: none; }
+#chNo { font: 700 96px/88px var(--maru); }
+#chName { font: 700 16px/24px var(--maru); }
+#chapter.go { animation: ch-out 1.7s both; }
+#chapter.go #chNo, #chapter.go #chName { animation: ch-in 1.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+#chapter.go #chName { animation-delay: 0.08s; }
+@keyframes ch-out { 0%, 78% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes ch-in { 0% { transform: translateY(40px); clip-path: inset(0 0 100% 0); } 24%, 78% { transform: none; clip-path: inset(0 0 0 0); } 100% { transform: translateY(-24px); clip-path: inset(0 0 0 0); } }
+body.night #chapter { color: var(--paper); }
+@media (min-aspect-ratio: 21/20) { #chapter { left: 48px; top: calc(96px + var(--safe-t)); } #chNo { font-size: 144px; line-height: 128px; } #chName { font-size: 20px; line-height: 32px; } }
+@media (prefers-reduced-motion: reduce) { #chapter.go, #chapter.go * { animation-duration: 0.01s; } }

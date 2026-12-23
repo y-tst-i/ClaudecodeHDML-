@@ -1,0 +1,5 @@
+/* scripts/fetch-recruit-fonts.mjs が作る。手で直さない */
+@font-face { font-family: "Zen Maru Gothic"; font-weight: 700; font-display: swap; src: url("./fonts/maru-700.woff2") format("woff2"); }
+@font-face { font-family: "Zen Kaku Gothic New"; font-weight: 400; font-display: swap; src: url("./fonts/kaku-400.woff2") format("woff2"); }
+@font-face { font-family: "Zen Kaku Gothic New"; font-weight: 500; font-display: swap; src: url("./fonts/kaku-500.woff2") format("woff2"); }
+@font-face { font-family: "Zen Kaku Gothic New"; font-weight: 700; font-display: swap; src: url("./fonts/kaku-700.woff2") format("woff2"); }
