@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FF481B">
+  <title>ノキシタ — 最終面接の前に（試作）</title>
+  <meta name="claude:search" content="最終面接の前に学生へ送る、体験型の採用サイトの試作。オレンジの世界に浮かぶ紙の街を指でなぞって立ち上げ、橋を架ける・糸をつなぐ・明かりを直すの3つの仕事を遊びで体験し、社員の話を読み、問いに答えると、面接で話すことが書かれた自分だけのカードができる。飛び出す絵本のような3Dの街。架空の会社による試作。">
+</head>
+<body>
+  <div id="stage"></div>
+  <div id="grain"></div>
+  <div id="ui">
+    <header id="bar">
+      <div id="step"><span id="stepNo">01 / 06</span><span id="stepName"></span></div>
+      <button id="sound" class="btn ghost" type="button"></button>
+    </header>
+
+    <section id="intro" class="panel">
+      <p class="kicker"><span id="introCompany"></span><span id="introKicker"></span></p>
+      <h1 id="introTitle"></h1>
+      <p class="body" id="introBody"></p>
+      <input id="name" class="field" maxlength="12" autocomplete="off" enterkeyhint="go">
+      <div class="row"><button id="startSound" class="btn primary" type="button"></button><button id="startMute" class="btn" type="button"></button></div>
+      <p class="note" id="fictional"></p>
+    </section>
+
+    <section id="vision" class="panel">
+      <h2 id="visionTitle"></h2>
+      <p class="body" id="visionBody"></p>
+      <div class="row"><button id="visionNext" class="btn primary" type="button">次へ</button></div>
+    </section>
+
+    <section id="job" class="sheet">
+      <p class="kicker" id="jobNo"></p>
+      <h2><span id="jobName"></span><span class="role" id="jobRole"></span></h2>
+      <p class="body" id="jobBody"></p>
+      <dl>
+        <dt>やりがい</dt><dd id="jobJoy"></dd>
+        <dt>面接で聞いてみよう</dt><dd id="jobAsk"></dd>
+      </dl>
+      <div class="row"><button id="like" class="btn check" type="button" aria-pressed="false">気になる</button><button id="jobNext" class="btn primary" type="button">次へ</button></div>
+    </section>
+
+    <section id="person" class="sheet">
+      <p class="kicker" id="personMeta"></p>
+      <h2 id="personName"></h2>
+      <p class="quote" id="personQuote"></p>
+      <p class="tip" id="personTip"></p>
+      <div class="row" id="peopleRow"><button id="peopleNext" class="btn primary" type="button">次へ</button></div>
+    </section>
+
+    <section id="question" class="sheet">
+      <p class="kicker" id="qNo"></p>
+      <h2 id="qText"></h2>
+      <div id="qOptions" class="options"></div>
+      <p class="note" id="qNote"></p>
+    </section>
+
+    <section id="card" class="panel">
+      <img id="cardImg" alt="あなたのカード">
+      <p class="body" id="cardMsg"></p>
+      <div class="row"><button id="save" class="btn primary" type="button"></button><button id="replay" class="btn" type="button"></button></div>
+      <p class="note" id="saveNote"></p>
+    </section>
+
+    <div id="hint"><div class="line"></div><div class="lab"><span class="verb"></span><span class="count"></span></div></div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
