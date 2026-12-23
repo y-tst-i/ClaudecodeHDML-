@@ -7,8 +7,8 @@ export const JP = '"Zen Kaku Gothic New", "Hiragino Sans", "Hiragino Kaku Gothic
 const EN = '"Zen Kaku Gothic New", system-ui, sans-serif';
 const MARU = `"Zen Maru Gothic", ${JP}`;
 // カードに使う書体を読み込み終えてから描く（読み込み前だと端末の書体で刷られてしまう）
-export const cardFontsReady = () => Promise.all(['700 76px "Zen Maru Gothic"', '500 36px "Zen Kaku Gothic New"', '700 34px "Zen Kaku Gothic New"', '400 24px "Zen Kaku Gothic New"']
-  .map((f) => document.fonts.load(f, 'あ明日'))).catch(() => {});
+// 書体は文字ごとに分けて埋め込んである（unicode-range）。canvas に描く前に、全部読み込んでおく
+export const cardFontsReady = () => Promise.all([...document.fonts].filter((f) => /^"?Zen /.test(f.family)).map((f) => f.load())).catch(() => {});
 
 function wrap(ctx, text, maxW) {
   const lines = []; let cur = '';

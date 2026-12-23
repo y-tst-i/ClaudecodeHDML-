@@ -1,8 +1,8 @@
-// 採用サイト（recruit/・recruit-light/・recruit-lens/）で使う文字だけを切り出した Web フォントを取ってきて recruit/src/fonts/ に置く。
+// 採用サイト（recruit/・recruit-light/・recruit-lens/・recruit-concrete/）で使う文字だけを切り出した Web フォントを取ってきて recruit/src/fonts/ に置く。
 //   node scripts/fetch-recruit-fonts.mjs
 // 文章（content.js など）を変えたら、もう一度実行する（新しい文字が入るように）。
 // 名前の入力に備えて、ひらがな・カタカナ・英数字はすべて入れる。漢字の名前は端末の書体で出る。
-import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, readdir, unlink } from 'node:fs/promises';
 
 const FONTS = [
   { family: 'Zen Maru Gothic', weights: [700], file: 'maru' },
@@ -11,7 +11,7 @@ const FONTS = [
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 
 const srcs = [];
-for (const dir of ['recruit', 'recruit-light', 'recruit-lens']) {
+for (const dir of ['recruit', 'recruit-light', 'recruit-lens', 'recruit-concrete']) {
   const files = await readdir(`${dir}/src`).catch(() => null); if (!files) continue;
   srcs.push(`${dir}/index.html`, ...files.filter((f) => f.endsWith('.js')).map((f) => `${dir}/src/${f}`));
 }
@@ -25,20 +25,27 @@ const chars = [...set].sort().join('');
 console.log('文字数', set.size);
 
 await mkdir('recruit/src/fonts', { recursive: true });
+for (const f of await readdir('recruit/src/fonts')) await unlink(`recruit/src/fonts/${f}`);
+// 文字が多すぎると Google は text= を無視して普通の分割CSSを返す。400字ずつに分けて取り、同じ書体名で並べる
+const CHUNK = 400, chunks = [];
+for (let i = 0; i < chars.length; i += CHUNK) chunks.push(chars.slice(i, i + CHUNK));
 let css = '/* scripts/fetch-recruit-fonts.mjs が作る。手で直さない */\n';
 for (const f of FONTS) {
   for (const w of f.weights) {
-    const url = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(f.family)}:wght@${w}&display=swap&text=${encodeURIComponent(chars)}`;
-    const res = await fetch(url, { headers: { 'user-agent': UA } });
-    if (!res.ok) throw new Error(`${f.family} ${w}: ${res.status}`);
-    const sheet = await res.text();
-    const m = sheet.match(/url\((https:[^)]+)\)/);
-    if (!m) throw new Error(`${f.family} ${w}: フォントの URL が見つからない`);
-    const bin = Buffer.from(await (await fetch(m[1], { headers: { 'user-agent': UA } })).arrayBuffer());
-    const name = `${f.file}-${w}.woff2`;
-    await writeFile(`recruit/src/fonts/${name}`, bin);
-    css += `@font-face { font-family: "${f.family}"; font-weight: ${w}; font-display: swap; src: url("./fonts/${name}") format("woff2"); }\n`;
-    console.log('✓', name, `${(bin.length / 1024).toFixed(0)}KB`);
+    for (const [ci, part] of chunks.entries()) {
+      const url = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(f.family)}:wght@${w}&display=swap&text=${encodeURIComponent(part)}`;
+      const res = await fetch(url, { headers: { 'user-agent': UA } });
+      if (!res.ok) throw new Error(`${f.family} ${w}: ${res.status}`);
+      const sheet = await res.text();
+      const urls = [...sheet.matchAll(/url\((https:[^)]+)\)/g)];
+      if (urls.length !== 1) throw new Error(`${f.family} ${w}: 切り出しが効いていない（URL ${urls.length} 個）`);
+      const bin = Buffer.from(await (await fetch(urls[0][1], { headers: { 'user-agent': UA } })).arrayBuffer());
+      const name = `${f.file}-${w}-${ci}.woff2`;
+      await writeFile(`recruit/src/fonts/${name}`, bin);
+      const range = [...new Set([...part].map((c) => c.codePointAt(0)))].map((c) => `U+${c.toString(16)}`).join(',');
+      css += `@font-face { font-family: "${f.family}"; font-weight: ${w}; font-display: swap; src: url("./fonts/${name}") format("woff2"); unicode-range: ${range}; }\n`;
+      console.log('✓', name, `${(bin.length / 1024).toFixed(0)}KB`);
+    }
   }
 }
 await writeFile('recruit/src/fonts.css', css);

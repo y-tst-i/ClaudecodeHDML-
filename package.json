@@ -16,7 +16,9 @@
     "recruit": "vite --config recruit/vite.config.js --port 5177",
     "recruit:build": "vite build --config recruit/vite.config.js",
     "light": "vite --config recruit-light/vite.config.js --port 5178",
-    "light:build": "vite build --config recruit-light/vite.config.js"
+    "light:build": "vite build --config recruit-light/vite.config.js",
+    "concrete": "vite --config recruit-concrete/vite.config.js --port 5179",
+    "concrete:build": "vite build --config recruit-concrete/vite.config.js"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",

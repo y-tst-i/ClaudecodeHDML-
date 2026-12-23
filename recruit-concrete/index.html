@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FF481B">
+  <title>百年 — 最終面接の前に（試作C）</title>
+  <meta name="claude:search" content="コンクリート製品メーカーの最終面接の前に学生へ送る、体験型の採用サイトの試作（サンプルC）。型枠にコンクリートを流し込み、スマホを振って締め固め、名前を刻み、蒸気で養生し、型枠を引き抜く。できたボックスカルバートを道路の下に埋め、指で2026年から2126年まで100年を進めて見届ける。架空の会社ナガモチ工業による試作。">
+</head>
+<body>
+  <div id="stage"></div>
+  <div id="grain"></div>
+  <div id="ui">
+    <header id="bar">
+      <div id="brand"><span>NAGAMOCHI</span><span>最終面接の前に</span></div>
+      <button id="sound" class="btn ghost" type="button"></button>
+    </header>
+
+    <section id="intro" class="panel">
+      <p class="kicker">ナガモチ工業　最終面接のご案内</p>
+      <h1 id="introTitle"></h1>
+      <p class="body">道路や水路の下に入るコンクリート製品を、ひとつ、つくってみてください。3分ほど。音とふるえが出ます。</p>
+      <div class="row"><button id="startSound" class="btn primary" type="button">つくってみる（音あり）</button><button id="startMute" class="btn" type="button">音なしで</button></div>
+      <p class="note">※ ナガモチ工業は架空の会社による試作です</p>
+    </section>
+
+    <div id="say"><h2 id="sayTitle"></h2><p id="saySub"></p></div>
+    <div id="meter"><span id="meterLabel"></span><div id="meterBar"></div></div>
+    <div id="vibe">ブルブル</div>
+    <div id="clock"><span>蒸気養生</span><b id="clockH">0</b><span>時間</span></div>
+
+    <section id="stampPanel" class="panel sheet">
+      <p class="kicker">03　名前を刻む</p>
+      <h2>製品の端に、名前を刻みます。</h2>
+      <form id="stampForm">
+        <input id="name" type="text" maxlength="10" placeholder="あなたの名前（ひらがなでも）" autocomplete="off" enterkeyhint="done">
+        <button class="btn primary" type="submit">刻む</button>
+      </form>
+      <p class="note">名前はこの画面の中だけで使い、どこにも送られません。</p>
+    </section>
+
+    <section id="reveal" class="panel sheet">
+      <p class="kicker">ボックスカルバート　2.0m角</p>
+      <h2 id="revealTitle"></h2>
+      <p class="body">道路の下で、雨水を流すための製品です。これから、道路の下に埋めにいきます。</p>
+      <div class="row"><button id="toSite" class="btn primary" type="button">埋めにいく</button></div>
+    </section>
+
+    <div id="years">
+      <div id="yearNo">2026</div>
+      <div id="yearAge">0年目</div>
+      <div id="yearBar"></div>
+    </div>
+    <div id="hint"><span>左右になぞって、100年を進める</span></div>
+    <div id="event"></div>
+
+    <section id="end" class="panel sheet">
+      <p class="kicker">あなたの製品の百年</p>
+      <h1 id="endTitle"></h1>
+      <dl>
+        <dt>上の街の建て替え</dt><dd>3回</dd>
+        <dt>流した雨水</dt><dd>約1,500万トン</dd>
+        <dt>上を通った車</dt><dd>約1.8億台</dd>
+      </dl>
+      <p class="body">ナガモチ工業は、道路や水路の下に入るコンクリート製品をつくっています。完成すると誰の目にも見えなくなり、そこから100年はたらきます。最終面接では、あなたが長く残したいものの話を聞かせてください。</p>
+      <div class="row"><button id="again" class="btn" type="button">もう一度</button></div>
+      <p class="note">※ ナガモチ工業は架空の会社による試作です。数字はおおよその試算です</p>
+    </section>
+
+    <div id="chapter"><span id="chNo"></span><span id="chName"></span></div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
