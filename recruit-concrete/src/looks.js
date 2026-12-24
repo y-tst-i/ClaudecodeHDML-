@@ -8,7 +8,7 @@
 // リソの色：紙にピンク（a）と青（b）のインクを重ねたときの色をつくる
 const PAPER = [0.953, 0.929, 0.878], PINK = [1, 0.282, 0.69], BLUE = [0, 0.471, 0.749];
 export const RISO = { paper: '#F3EDE0', pink: '#FF48B0', blue: '#0078BF' };
-function rc(a, b) {
+export function rc(a, b) {
   const ch = (i) => PAPER[i] * (1 - a * (1 - Math.min(1, PINK[i] / PAPER[i]))) * (1 - b * (1 - Math.min(1, BLUE[i] / PAPER[i])));
   const hex = (x) => Math.round(Math.min(1, Math.max(0, x)) * 255).toString(16).padStart(2, '0');
   return `#${hex(ch(0))}${hex(ch(1))}${hex(ch(2))}`;

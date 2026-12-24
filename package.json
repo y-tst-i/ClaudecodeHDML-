@@ -19,7 +19,9 @@
     "light:build": "vite build --config recruit-light/vite.config.js",
     "concrete": "vite --config recruit-concrete/vite.config.js --port 5179",
     "concrete:build": "vite build --config recruit-concrete/vite.config.js",
-    "concrete:looks": "npm run concrete:build && LOOK=gallery npm run concrete:build && LOOK=blueprint npm run concrete:build && LOOK=riso npm run concrete:build"
+    "concrete:looks": "npm run concrete:build && LOOK=gallery npm run concrete:build && LOOK=blueprint npm run concrete:build && LOOK=riso npm run concrete:build",
+    "under": "vite --config recruit-under/vite.config.js",
+    "under:build": "vite build --config recruit-under/vite.config.js"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",

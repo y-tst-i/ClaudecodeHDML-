@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F3EDE0">
+  <title>見えない街 — 最終面接の前に（試作D）</title>
+  <meta name="claude:search" content="コンクリート製品メーカーの最終面接の前に学生へ送る、体験型の採用サイトの試作（サンプルD）。リソグラフ印刷のような2色刷りの街を指でなぞると、地面に丸い穴があいて地下が見える。ヒューム管・マンホール・U字溝・ボックスカルバート・雨水貯留槽・L型擁壁の6つを見つけると、街全体の地下が一気に見える。架空の会社ナガモチ工業による試作。">
+</head>
+<body>
+  <div id="stage"></div>
+  <div id="ui">
+    <header id="bar">
+      <div id="brand"><span>NAGAMOCHI</span><span>最終面接の前に</span></div>
+      <button id="sound" class="btn ghost" type="button"></button>
+    </header>
+
+    <section id="intro" class="panel on">
+      <p class="kicker">ナガモチ工業　最終面接のご案内</p>
+      <h1 id="introTitle"></h1>
+      <p class="body">ナガモチ工業は、道路や川の地下に入るコンクリート製品をつくっています。完成すると、だれの目にも見えなくなります。指でなぞって、街の地下をのぞいてください。3分ほど。</p>
+      <div class="row"><button id="startSound" class="btn primary" type="button">のぞいてみる（音あり）</button><button id="startMute" class="btn" type="button">音なしで</button></div>
+      <p class="note">※ ナガモチ工業は架空の会社による試作です</p>
+    </section>
+
+    <div id="say"><h2 id="sayTitle"></h2><p id="saySub"></p></div>
+
+    <div id="tag"><i class="dot"></i><i class="stem"></i><div class="lab"><b id="tagName"></b><span id="tagLine"></span></div></div>
+
+    <div id="track">
+      <div class="head"><span>地下で見つけたもの</span><b id="trackN">0 / 6</b></div>
+      <div id="trackBar"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <p id="hint"></p>
+    </div>
+    <button id="more" class="btn" type="button">ぜんぶめくる</button>
+
+    <div id="count"><span>この街の地下に</span><b id="countN">0</b><span>個</span></div>
+
+    <section id="end" class="panel sheet">
+      <p class="kicker">この街の地下</p>
+      <h1 id="endTitle"></h1>
+      <dl id="tally"></dl>
+      <p class="body">どれも、完成したら二度と見られません。それでも100年、街を支えます。最終面接では、あなたが「見えないけれど大事だと思うもの」の話を聞かせてください。</p>
+      <div class="row"><button id="again" class="btn" type="button">もう一度</button></div>
+      <p class="note">※ ナガモチ工業は架空の会社による試作です。数はこの街の模型の中のものです</p>
+    </section>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
