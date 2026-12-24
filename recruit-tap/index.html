@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#E4E2DD">
+  <title>打音 — 最終面接の前に（試作E）</title>
+  <meta name="claude:search" content="コンクリート製品メーカーの最終面接の前に学生へ送る、体験型の採用サイトの試作（サンプルE）。道路の下のボックスカルバートの中で、50年前につくられたコンクリートの壁を点検ハンマーで叩き、音のちがいだけで中に隠れた空洞を3つ探す。見つけると壁の中を透かして見せ、見逃していたら20年後にどうなるかを見せる。架空の会社ナガモチ工業による試作。">
+</head>
+<body>
+  <div id="stage"></div>
+  <div id="ui">
+    <header id="bar">
+      <div id="brand"><span>NAGAMOCHI</span><span>最終面接の前に</span></div>
+      <button id="sound" class="btn ghost" type="button"></button>
+    </header>
+
+    <section id="intro" class="panel on">
+      <p class="kicker">ナガモチ工業　最終面接のご案内</p>
+      <h1 id="introTitle"></h1>
+      <p class="body">ナガモチ工業は、つくったコンクリート製品を何十年も点検します。見た目では分からない傷みは、叩いた音で見つけます。壁を叩いて、音のちがう場所を探してください。3分ほど。</p>
+      <div class="row"><button id="startSound" class="btn primary" type="button">叩いてみる（音あり）</button><button id="startMute" class="btn" type="button">音なしで</button></div>
+      <p class="note">※ ナガモチ工業は架空の会社による試作です</p>
+    </section>
+
+    <div id="say"><h2 id="sayTitle"></h2><p id="saySub"></p></div>
+    <div id="year"><b id="yearN">2026</b><span>年</span></div>
+
+    <div id="tag"><i class="stem"></i><div class="lab"><b id="tagName"></b><span id="tagLine"></span></div></div>
+    <div id="onos"></div>
+    <svg id="hammer" viewBox="0 0 96 96" aria-hidden="true"><g>
+      <path d="M30 22 L80 90" stroke="#161616" stroke-width="5" stroke-linecap="round"/>
+      <path d="M74 82 L84 96" stroke="#161616" stroke-width="8" stroke-linecap="butt"/>
+      <rect x="8" y="10" width="36" height="12" fill="#2a2a2a"/>
+      <path d="M44 10 L62 16 L44 22 Z" fill="#2a2a2a"/>
+      <rect x="8" y="10" width="4" height="12" fill="#6a6a66"/>
+    </g></svg>
+
+    <div id="meter">
+      <div class="top"><span class="lab">いまの音</span><b id="ono">—</b><canvas id="wave"></canvas></div>
+      <div class="bottom"><span class="lab">見つけた空洞</span><span id="cells"><i></i><i></i><i></i></span><b id="foundN">0 / 3</b></div>
+      <p id="hint"></p>
+    </div>
+    <button id="reveal" class="btn" type="button">透かして見る</button>
+
+    <section id="end" class="panel sheet">
+      <p class="kicker">点検の記録</p>
+      <h1 id="endTitle"></h1>
+      <dl id="tally"></dl>
+      <p class="body">コンクリートは、見た目では分からないことがあります。だから私たちは、叩いて、聞いて、確かめます。最終面接では、あなたが「なにかおかしい」と気づいた経験を聞かせてください。小さなことで、かまいません。</p>
+      <div class="row"><button id="again" class="btn" type="button">もう一度</button></div>
+      <p class="note">※ ナガモチ工業は架空の会社による試作です</p>
+    </section>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

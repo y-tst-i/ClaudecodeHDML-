@@ -1,0 +1,102 @@
+/* 試作E「打音」：打ち放しのギャラリー。白に近い灰色の紙、黒い文字、見出しは明朝。UI は 8 の倍数・角丸なし・字間 0 */
+:root {
+  --bg: #E4E2DD; --paper: #F4F3F0; --ink: #161616; --sub: rgba(22, 22, 22, 0.62); --line: rgba(22, 22, 22, 0.16);
+  --jp: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", sans-serif; --min: "Zen Old Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { background: var(--bg); color: var(--ink); font-family: var(--jp); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; letter-spacing: 0; word-break: auto-phrase; line-break: strict; }
+#stage, #stage canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+body.tapping #stage { cursor: none; }
+#ui { position: fixed; inset: 0; pointer-events: none; }
+#bar { position: absolute; top: var(--safe-t); left: 0; right: 0; height: 56px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; }
+#brand { display: flex; gap: 16px; font: 700 12px/16px var(--jp); }
+#brand span { background: var(--paper); padding: 4px 8px; margin: 0 -8px; }
+#brand span + span { margin-left: 8px; }
+.btn { height: 32px; padding: 0 16px; border: 1px solid var(--ink); border-radius: 0; background: var(--paper); color: var(--ink); font: 700 13px/1 var(--jp); cursor: pointer; transition: background-color 0.15s, color 0.15s; pointer-events: auto; white-space: nowrap; display: inline-flex; align-items: center; letter-spacing: 0; }
+.btn:hover { background: var(--ink); color: var(--paper); }
+.btn.primary { background: var(--ink); color: var(--paper); }
+.btn.primary:hover { background: var(--paper); color: var(--ink); }
+.btn.ghost { height: 24px; border: 0; padding: 0 8px; margin-right: -8px; font-size: 12px; }
+.btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.panel { position: absolute; left: 24px; right: 24px; max-width: 400px; opacity: 0; visibility: hidden; transition: opacity 0.4s, visibility 0s 0.4s; pointer-events: none; }
+.panel.on { opacity: 1; visibility: visible; transition: opacity 0.6s; pointer-events: auto; }
+#intro { top: calc(72px + var(--safe-t)); padding: 24px; background: color-mix(in srgb, var(--paper) 95%, transparent); border: 1px solid var(--line); }
+.sheet { bottom: calc(24px + var(--safe-b)); padding: 24px; background: color-mix(in srgb, var(--paper) 97%, transparent); border: 1px solid var(--line); }
+.kicker { font: 700 12px/16px var(--jp); color: var(--sub); }
+h1 { margin-top: 16px; font: 600 28px/40px var(--min); }
+h2 { font: 600 24px/36px var(--min); }
+.body { margin-top: 16px; font: 500 14px/24px var(--jp); color: var(--sub); }
+.row { display: flex; gap: 8px; margin-top: 24px; flex-wrap: wrap; }
+.note { margin-top: 16px; font: 500 12px/16px var(--jp); color: var(--sub); }
+.ln { display: block; }
+.on .ln, #say.on .ln { animation: ln 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i) * 120ms + 150ms); }
+@keyframes ln { from { opacity: 0; transform: translateY(12px); clip-path: inset(-8px 0 100% 0); } to { opacity: 1; transform: none; clip-path: inset(-8px 0 -8px 0); } }
+dl { margin-top: 16px; display: grid; grid-template-columns: auto 1fr; gap: 0 24px; align-items: baseline; border-top: 1px solid var(--line); padding-top: 16px; }
+dt { font: 700 12px/32px var(--jp); color: var(--sub); }
+dd { font: 600 20px/32px var(--min); }
+
+#say { position: absolute; left: 24px; right: 24px; top: calc(80px + var(--safe-t)); opacity: 0; transition: opacity 0.5s; }
+#say.on { opacity: 1; }
+#say h2 .ln { display: table; background: var(--paper); padding: 0 8px; margin-left: -8px; }
+#saySub { display: inline-block; margin-top: 8px; font: 700 12px/16px var(--jp); background: var(--paper); padding: 4px 8px; margin-left: -8px; }
+#say.dark h2 .ln, #say.dark #saySub { background: var(--ink); color: var(--paper); }
+
+#year { position: absolute; left: 24px; bottom: calc(40px + var(--safe-b)); display: flex; align-items: baseline; gap: 8px; opacity: 0; transition: opacity 0.6s; }
+#year.on { opacity: 1; }
+#year b { font: 600 88px/1 var(--min); background: var(--paper); padding: 8px 16px 0; margin-left: -16px; font-variant-numeric: tabular-nums; }
+#year span { font: 700 16px/1 var(--jp); background: var(--paper); padding: 4px 8px; }
+
+/* 見つけた空洞の札：壁の点から線を立てて、上に名前 */
+#tag { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity 0.3s; will-change: transform; }
+#tag.on { opacity: 1; }
+#tag .stem { position: absolute; left: -1px; bottom: 0; width: 1px; height: 48px; background: var(--ink); transform-origin: bottom; }
+#tag.on .stem { animation: stem 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+#tag .lab { position: absolute; left: -8px; bottom: 48px; width: max-content; max-width: 232px; padding: 8px 16px 8px 8px; background: var(--ink); color: var(--paper); }
+#tag.flip .lab { left: auto; right: -8px; }
+#tag.on .lab { animation: lab 0.5s 0.15s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+#tag b { display: block; font: 600 16px/24px var(--min); }
+#tag span { display: block; font: 700 12px/16px var(--jp); }
+@keyframes stem { from { transform: scaleY(0); } }
+@keyframes lab { from { opacity: 0; transform: translateY(8px); } }
+
+/* 叩いた音の文字（音なしでも分かるように） */
+.ono { position: absolute; left: 0; top: 0; font: 600 20px/1 var(--min); color: var(--ink); white-space: nowrap; opacity: 0; pointer-events: none; }
+.ono.hollow { font-size: 28px; }
+.ono.go { animation: ono 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes ono { 0% { opacity: 0; translate: 0 6px; } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; translate: 0 -18px; } }
+
+/* 点検ハンマー：打つ面（左上）がポインタの位置 */
+#hammer { position: absolute; left: 0; top: 0; width: 96px; height: 96px; opacity: 0; transition: opacity 0.3s; will-change: transform; overflow: visible; }
+#hammer.on { opacity: 1; }
+#hammer g { transform-origin: 80px 90px; }
+#hammer.hit g { animation: swing 0.26s cubic-bezier(0.3, 0.9, 0.3, 1); }
+@keyframes swing { 0% { rotate: 22deg; } 30% { rotate: -2deg; } 60% { rotate: 6deg; } 100% { rotate: 0deg; } }
+
+/* 下の計器：いまの音の文字と波形、見つけた数 */
+#meter { position: absolute; left: 16px; right: 16px; bottom: calc(16px + var(--safe-b)); max-width: 400px; padding: 16px; background: color-mix(in srgb, var(--paper) 95%, transparent); border: 1px solid var(--line); opacity: 0; transform: translateY(8px); transition: opacity 0.5s, transform 0.5s; }
+#meter.on { opacity: 1; transform: none; }
+#meter .top { display: grid; grid-template-columns: auto 72px 1fr; align-items: center; gap: 16px; height: 48px; }
+#meter .lab { font: 700 12px/16px var(--jp); color: var(--sub); }
+#ono { font: 600 24px/1 var(--min); }
+#wave { width: 100%; height: 48px; display: block; }
+#meter .bottom { display: flex; align-items: center; gap: 16px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); height: 32px; }
+#cells { display: flex; gap: 8px; flex: 1; }
+#cells i { width: 32px; height: 8px; border: 1px solid var(--ink); }
+#cells i.done { background: var(--ink); }
+#foundN { font: 600 16px/1 var(--min); font-variant-numeric: tabular-nums; }
+#hint { font: 700 12px/16px var(--jp); color: var(--sub); max-height: 0; overflow: hidden; transition: max-height 0.4s, margin 0.4s; }
+#hint.on { max-height: 48px; margin-top: 8px; }
+#reveal { position: absolute; right: 16px; bottom: calc(16px + var(--safe-b) + 160px); opacity: 0; visibility: hidden; transition: opacity 0.4s, visibility 0s 0.4s; }
+#reveal.on { opacity: 1; visibility: visible; transition: opacity 0.4s; }
+
+@media (min-aspect-ratio: 21/20) {
+  #intro, #say, .sheet { left: 40px; }
+  #meter { left: 40px; bottom: calc(40px + var(--safe-b)); width: 400px; }
+  #reveal { left: 40px; right: auto; bottom: calc(40px + var(--safe-b) + 160px); }
+  #year { left: 40px; }
+  #bar { padding: 0 40px; }
+}
+@media (prefers-reduced-motion: reduce) { .on .ln, #say.on .ln, #tag.on .stem, #tag.on .lab, #hammer.hit g, .ono.go { animation: none; } .ono.go { opacity: 1; } }
