@@ -5,7 +5,8 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const name = process.argv[2];
-const out = process.argv[3] ?? `out/recruit-${name}/shots`;
+const dir = name === 'baton' ? 'out/infratec-baton' : `out/recruit-${name}`;
+const out = process.argv[3] ?? `${dir}/shots`;
 const ALL = {
   under: [
     ['intro', '', 2.5], ['open', '?at=explore&lx=0&lz=3.2', 2.0], ['manhole', '?at=explore&lx=-4.6&lz=6&found=2', 2.0],
@@ -13,11 +14,16 @@ const ALL = {
     ['fin2', '?at=finale', 2.6], ['fin5', '?at=finale', 5.5], ['end', '?at=end', 3.5],
   ],
   tap: [['intro', '', 2.5]],
+  baton: [
+    ['intro', '', 2.5], ['rain', '?at=storm', 2.8], ['rise', '?at=storm&skip=5', 6.6], ['crack', '?at=storm&skip=7.5', 8.6],
+    ['fall', '?at=storm&skip=9', 9.8], ['flood', '?at=storm&skip=12', 13.6], ['req', '?at=storm&skip=16', 17.5],
+    ['baton', '?at=storm&skip=19', 20.5], ['next', '?at=next', 2.2],
+  ],
   draft: [['intro', '', 2.5]],
 };
 const only = process.argv[4]?.split(',');
 const SHOTS = ALL[name].filter(([k]) => !only || only.includes(k));
-const html = await readFile(`out/recruit-${name}/index.html`);
+const html = await readFile(`${dir}/index.html`);
 const server = createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end(html); });
 await new Promise((r) => server.listen(0, r));
 const url = `http://localhost:${server.address().port}/`;

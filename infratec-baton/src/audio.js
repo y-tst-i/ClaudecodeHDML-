@@ -1,0 +1,115 @@
+// 音：すべてその場で作る（音のファイルは使わない）。
+// 「はじめる（音あり）」を押したときに start() する。音なしのときは何も鳴らさない。
+
+let ac = null, master = null, noiseBuf = null, on = false;
+const beds = {};   // ずっと鳴っている音（雨・水・町の音）。gain を時刻で動かす
+
+function noise() {
+  if (noiseBuf) return noiseBuf;
+  noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  let s = 12345; for (let i = 0; i < d.length; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; d[i] = (s / 0x7fffffff) * 2 - 1; }
+  return noiseBuf;
+}
+function bed(type, f, q, gain = 0) {
+  const src = ac.createBufferSource(); src.buffer = noise(); src.loop = true;
+  const flt = ac.createBiquadFilter(); flt.type = type; flt.frequency.value = f; flt.Q.value = q;
+  const g = ac.createGain(); g.gain.value = gain;
+  src.connect(flt).connect(g).connect(master); src.start();
+  return { g, flt };
+}
+
+export const audio = {
+  get on() { return on; },
+  start() {
+    if (ac) { on = true; master.gain.setTargetAtTime(0.9, ac.currentTime, 0.1); return; }
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    master = ac.createGain(); master.gain.value = 0.9;
+    const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
+    master.connect(comp).connect(ac.destination);
+    beds.rain = bed('highpass', 900, 0.4);
+    beds.rain2 = bed('bandpass', 3200, 0.6);
+    beds.water = bed('lowpass', 260, 0.8);
+    beds.town = bed('bandpass', 520, 0.3);   // 町のざわめき（ごく小さく）
+    // 町の時間の和音（ごく小さく、ゆっくり揺れる）
+    beds.pad = ac.createGain(); beds.pad.gain.value = 0; beds.pad.connect(master);
+    for (const [f, d] of [[220, 0], [277.2, 3], [329.6, -4], [440, 2]]) {
+      const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = f; o.detune.value = d;
+      const g = ac.createGain(); g.gain.value = 0.05;
+      const lfo = ac.createOscillator(); lfo.frequency.value = 0.07 + f / 4000; const lg = ac.createGain(); lg.gain.value = 0.03;
+      lfo.connect(lg).connect(g.gain); lfo.start();
+      o.connect(g).connect(beds.pad); o.start();
+    }
+    on = true;
+  },
+  mute(m) { on = !m; if (ac) master.gain.setTargetAtTime(m ? 0 : 0.9, ac.currentTime, 0.08); },
+  // 毎フレーム：雨の強さ・水の勢い・町の音
+  set(s) {
+    if (!ac) return;
+    const t = ac.currentTime;
+    beds.rain.g.gain.setTargetAtTime(0.32 * s.rain, t, 0.3);
+    beds.rain2.g.gain.setTargetAtTime(0.12 * s.rain, t, 0.3);
+    beds.water.g.gain.setTargetAtTime(0.05 + 0.5 * s.level + 0.35 * Math.min(1, s.flood / 3), t, 0.4);
+    beds.water.flt.frequency.setTargetAtTime(200 + 260 * s.level, t, 0.4);
+    beds.town.g.gain.setTargetAtTime(0.02 * (1 - s.rain), t, 0.5);
+    beds.pad.gain.setTargetAtTime(s.pad, t, 1.2);
+  },
+  // 雷：光ってから少し遅れて、低い音が長く響く
+  thunder(delay = 0.35, size = 1) {
+    if (!ac || !on) return;
+    const t = ac.currentTime + delay;
+    const src = ac.createBufferSource(); src.buffer = noise(); src.loop = true;
+    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(120, t + 2.5);
+    const g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.9 * size, t + 0.04); g.gain.exponentialRampToValueAtTime(0.25 * size, t + 0.6); g.gain.exponentialRampToValueAtTime(0.001, t + 3.2);
+    src.connect(f).connect(g).connect(master); src.start(t); src.stop(t + 3.4);
+  },
+  // ひびが走る：細かい「ピシッ」を何度か
+  crack(n = 6, span = 1.2) {
+    if (!ac || !on) return;
+    for (let i = 0; i < n; i++) {
+      const t = ac.currentTime + (i / n) * span + (i % 2) * 0.04;
+      const src = ac.createBufferSource(); src.buffer = noise();
+      const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2400 + (i % 3) * 900; f.Q.value = 3;
+      const g = ac.createGain(); g.gain.setValueAtTime(0.5 + 0.4 * (i / n), t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+      src.connect(f).connect(g).connect(master); src.start(t, i * 0.1); src.stop(t + 0.06);
+    }
+  },
+  // 道路が落ちる：重い衝撃と、水がどっと流れこむ音
+  crash() {
+    if (!ac || !on) return;
+    const t = ac.currentTime;
+    const o = ac.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(32, t + 0.8);
+    const og = ac.createGain(); og.gain.setValueAtTime(0.9, t); og.gain.exponentialRampToValueAtTime(0.001, t + 1.1);
+    o.connect(og).connect(master); o.start(t); o.stop(t + 1.2);
+    const src = ac.createBufferSource(); src.buffer = noise(); src.loop = true;
+    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(2200, t); f.frequency.exponentialRampToValueAtTime(300, t + 2.4);
+    const g = ac.createGain(); g.gain.setValueAtTime(0.7, t); g.gain.exponentialRampToValueAtTime(0.001, t + 2.6);
+    src.connect(f).connect(g).connect(master); src.start(t); src.stop(t + 2.7);
+  },
+  // 依頼が届く：短い2音
+  ding() {
+    if (!ac || !on) return;
+    [[880, 0], [1318.5, 0.14]].forEach(([fr, d]) => {
+      const t = ac.currentTime + d;
+      const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = fr;
+      const g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.22, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+      o.connect(g).connect(master); o.start(t); o.stop(t + 1);
+    });
+  },
+  // バトンを受けとる：明るい和音を上へ
+  baton() {
+    if (!ac || !on) return;
+    [523.3, 659.3, 784, 1046.5, 1318.5].forEach((fr, i) => {
+      const t = ac.currentTime + i * 0.07;
+      const o = ac.createOscillator(); o.type = 'triangle'; o.frequency.value = fr;
+      const g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.14, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + 1.6);
+      o.connect(g).connect(master); o.start(t); o.stop(t + 1.7);
+    });
+  },
+  tick() {
+    if (!ac || !on) return;
+    const t = ac.currentTime, o = ac.createOscillator(); o.frequency.value = 1600;
+    const g = ac.createGain(); g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+    o.connect(g).connect(master); o.start(t); o.stop(t + 0.05);
+  },
+};
