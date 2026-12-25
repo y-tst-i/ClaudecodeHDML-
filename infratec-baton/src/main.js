@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createTown, smooth, clamp01, CROSS, PAL } from './town.js';
 import { PSCALE } from './toon.js';
+import { loadPaint } from './paint.js';
 import { OutlineEffect } from 'three/examples/jsm/effects/OutlineEffect.js';
 import { audio } from './audio.js';
 import logoUrl from './assets/logo.svg';
@@ -18,7 +19,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 // アニメの背景風：輪郭線を引く
 const outline = new OutlineEffect(renderer, { defaultThickness: 0.006, defaultColor: [0.14, 0.15, 0.2], defaultAlpha: 1 });
 $('stage').appendChild(renderer.domElement);
-const town = createTown();
+const town = createTown(await loadPaint());
 const cam = new THREE.PerspectiveCamera(32, 1, 1, 300);
 
 function resize() {
@@ -172,5 +173,5 @@ const at = q.get('at');
 if (at === 'storm') go('storm', +(q.get('skip') ?? 0));
 else if (at === 'next') go('next', +(q.get('skip') ?? 0));
 else go('intro');
-window.__app = { state: () => ({ phase: st.phase, t: local() }) };
+window.__app = { state: () => ({ phase: st.phase, t: local() }), info: renderer.info };
 requestAnimationFrame(frame);

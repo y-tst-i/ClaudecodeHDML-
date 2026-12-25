@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { toon, water, skyPlane, puff, glow, noOutline } from './toon.js';
+import { lift } from './paint.js';
 
 // 「はじめ」の舞台：夕方の空に浮かぶ、架空の温泉の町（アニメの背景風のミニチュア）。
 // 町のまん中を水路が流れ、道路はボックスカルバート（箱形の水路）の上で水路を渡る。
@@ -51,10 +52,11 @@ function groundTexture() {
   return tex(c);
 }
 // 家の壁：窓の並び（色）と、夜の明かり（emissive）
-function windowTextures(lit) {
-  const N = 256, r = mulberry32(7);
+function windowTextures(lit, wall) {
+  const N = 512, r = mulberry32(7);
   const [cc, gc] = canvas(N), [ce, ge] = canvas(N);
-  gc.fillStyle = '#ffffff'; gc.fillRect(0, 0, N, N); ge.fillStyle = '#000'; ge.fillRect(0, 0, N, N);
+  gc.drawImage(wall, 0, 0, N, N); ge.fillStyle = '#000'; ge.fillRect(0, 0, N, N);   // 下地は塗り壁の絵
+  gc.scale(2, 2); ge.scale(2, 2);
   for (let row = 0; row < 2; row++) for (let col = 0; col < 3; col++) {
     const x = 30 + col * 72, y = 50 + row * 96, w = 48, h = 56;
     gc.fillStyle = '#6f7e8f'; gc.fillRect(x, y, w, h);
@@ -74,17 +76,41 @@ function instanced(geo, mat, list) {
   return m;
 }
 // 切妻屋根（三角柱）
+// 瓦の絵は、段が軒と平行になるように貼る（横＝棟の向き、縦＝軒から棟へ）。妻側と裏は、瓦1枚の中の1点の色
+const ROWS = 6;   // 片側の段の数（絵は縦に8段）
 function roofGeo() {
   const s = new THREE.Shape(); s.moveTo(-0.5, 0); s.lineTo(0.5, 0); s.lineTo(0, 0.42); s.closePath();
-  return new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5);
+  const g = new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5);
+  const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) {
+    if (n.getY(i) > 0.1) uv.setXY(i, (p.getZ(i) + 0.5) * 1.1 * Math.sign(n.getX(i)), (p.getY(i) / 0.42) * (ROWS / 8));
+    else uv.setXY(i, 0.24, 0.94);
+  }
+  return g;
+}
+// 地面の車道の所だけ、アスファルトの絵に置きかえる（白線は元の絵のまま残す）
+const ROAD_TILE = 1.6;   // 絵1枚が覆う広さ
+function withRoad(mat, road) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.tRoad = { value: road };
+    sh.fragmentShader = 'uniform sampler2D tRoad;\n' + sh.fragmentShader.replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
+      {
+        vec2 w = vec2(vMapUv.x, 1.0 - vMapUv.y) * ${(2 * S).toFixed(1)} - ${S.toFixed(1)}, a = fwidth(w);
+        float az = smoothstep(${AZ0} - a.y, ${AZ0} + a.y, w.y) * (1.0 - smoothstep(${AZ1} - a.y, ${AZ1} + a.y, w.y));
+        float bx = smoothstep(${BX0} - a.x, ${BX0} + a.x, w.x) * (1.0 - smoothstep(${BX1} - a.x, ${BX1} + a.x, w.x));
+        float line = smoothstep(0.42, 0.85, diffuseColor.g);
+        diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(tRoad, w / ${ROAD_TILE.toFixed(1)}).rgb, max(az, bx) * (1.0 - line));
+      }`);
+  };
+  return mat;
 }
 const lerpC = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k);
 
-export function createTown() {
+export function createTown(paint) {
   const scene = new THREE.Scene();
   const world = new THREE.Group(); scene.add(world);
   const rnd = mulberry32(20261225);
-  const sky = skyPlane(); scene.add(sky);
+  const sky = skyPlane(paint); scene.add(sky);
 
   // ---------- 光：夕方（night=0）→ 嵐の夜（night=1）。雷で一瞬明るく ----------
   const amb = new THREE.AmbientLight('#ffffff', 1); scene.add(amb);
@@ -113,7 +139,7 @@ export function createTown() {
   for (let i = 0; i < 16; i++) { const x = -7.5 + rnd() * 15, z = -7.5 + rnd() * 15; if (free(x, z, 0.3) && !blocks.some((b) => Math.abs(b.x - x) < b.w / 2 + 0.3 && Math.abs(b.z - z) < b.d / 2 + 0.3)) trees.push({ x, z }); }
 
   // ---------- 島：地面と側面 ----------
-  const gmat = toon({ map: groundTexture() });
+  const gmat = withRoad(toon({ map: groundTexture() }), paint.road);
   const fixUV = (mesh) => { const uv = mesh.geometry.attributes.uv, p = mesh.geometry.attributes.position; for (let i = 0; i < uv.count; i++) { const x = p.getX(i) + mesh.position.x, z = p.getZ(i); uv.setXY(i, (x + S) / (2 * S), 1 - (z + S) / (2 * S)); } uv.needsUpdate = true; };
   const topL = new THREE.Mesh(new THREE.PlaneGeometry(RX0 + S, 2 * S).rotateX(-Math.PI / 2), gmat); topL.position.set((-S + RX0) / 2, 0, 0); fixUV(topL);
   const topR = new THREE.Mesh(new THREE.PlaneGeometry(S - RX1, 2 * S).rotateX(-Math.PI / 2), gmat); topR.position.set((RX1 + S) / 2, 0, 0); fixUV(topR);
@@ -140,15 +166,17 @@ export function createTown() {
   // ---------- ボックスカルバートと、その上の道路 ----------
   const conc = toon({ color: '#d6d2c8' });
   const W = RX1 - RX0, H = -RFLOOR, L = AZ1 - AZ0, T = 0.12;
-  const wallL = new THREE.Mesh(new THREE.BoxGeometry(T, H, L), conc); wallL.position.set(RX0 + T / 2, RFLOOR + H / 2, CROSS.z);
-  const wallR = new THREE.Mesh(new THREE.BoxGeometry(T, H, L), conc); wallR.position.set(RX1 - T / 2, RFLOOR + H / 2, CROSS.z);
+  const wallGeo = new THREE.BoxGeometry(T, H, L); { const p = wallGeo.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setY(i, H / 2 - 0.03); }   // 上の面が道路と重なってちらつかないよう、少し低く
+  const wallL = new THREE.Mesh(wallGeo, conc); wallL.position.set(RX0 + T / 2, RFLOOR + H / 2, CROSS.z);
+  const wallR = new THREE.Mesh(wallGeo, conc); wallR.position.set(RX1 - T / 2, RFLOOR + H / 2, CROSS.z);
   world.add(wallL, wallR);
-  const deckMat = toon({ color: '#a3abb4' });
+  const deckMat = toon({ map: paint.road });
   const half = W / 2;
   const deckL = new THREE.Group(), deckR = new THREE.Group();
   deckL.position.set(RX0, 0, CROSS.z); deckR.position.set(RX1, 0, CROSS.z);
   const dL = new THREE.Mesh(new THREE.BoxGeometry(half, 0.16, L), deckMat); dL.position.set(half / 2, -0.08, 0); deckL.add(dL);
   const dR = new THREE.Mesh(new THREE.BoxGeometry(half, 0.16, L), deckMat); dR.position.set(-half / 2, -0.08, 0); deckR.add(dR);
+  for (const [m, x0] of [[dL, RX0 + half / 2], [dR, RX1 - half / 2]]) { const p = m.geometry.attributes.position, uv = m.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) + x0) / ROAD_TILE, (p.getZ(i) + p.getY(i) + CROSS.z) / ROAD_TILE); }   // まわりの車道と絵をつなげる
   for (const m of [wallL, wallR, dL, dR]) m.castShadow = m.receiveShadow = true;
   world.add(deckL, deckR);
   // ひび
@@ -161,15 +189,15 @@ export function createTown() {
   world.add(crack);
 
   // ---------- 建物・木 ----------
-  const [wc, we] = windowTextures(0.6);
+  const [wc, we] = windowTextures(0.6, paint.wall);
   const houses = blocks.filter((b) => !b.inn);
-  const wallMat = toon({ map: wc, emissiveMap: we, emissive: '#ffffff', emissiveIntensity: 0 });
+  const wallMat = toon({ color: lift(237), map: wc, emissiveMap: we, emissive: '#ffffff', emissiveIntensity: 0 });
   const houseMesh = instanced(boxWithPlainTop(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)), wallMat, houses.map((b) => ({ x: b.x, z: b.z, sx: b.w, sy: b.h, sz: b.d, ry: b.ry })));
   colorize(houseMesh, ['#f7f1e3', '#f1e7d2', '#e9f0f4', '#fbf6ec', '#f3e3df'], 1); world.add(houseMesh);
-  const roofMesh = instanced(roofGeo(), toon(), houses.filter((b) => b.roof).map((b) => ({ x: b.x, y: b.h, z: b.z, sx: b.w * 1.08, sy: b.w * 0.9, sz: b.d * 1.1, ry: b.ry })));
+  const roofMesh = instanced(roofGeo(), toon({ map: paint.roof, color: lift(183) }), houses.filter((b) => b.roof).map((b) => ({ x: b.x, y: b.h, z: b.z, sx: b.w * 1.08, sy: b.w * 0.9, sz: b.d * 1.1, ry: b.ry })));
   colorize(roofMesh, ['#3f72b5', '#c9554c', '#4e9161', '#5a606d', '#d68e3c'], 2); world.add(roofMesh);
   const inn = blocks.find((b) => b.inn);
-  const innMat = toon({ color: '#e7cfa6', map: wc, emissiveMap: we, emissive: '#ffb066', emissiveIntensity: 0 });
+  const innMat = toon({ color: new THREE.Color('#e7cfa6').multiply(lift(237)), map: wc, emissiveMap: we, emissive: '#ffb066', emissiveIntensity: 0 });
   const innMesh = new THREE.Mesh(boxWithPlainTop(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)), innMat); innMesh.scale.set(inn.w, inn.h, inn.d); innMesh.position.set(inn.x, 0, inn.z);
   const innRoof = new THREE.Mesh(new THREE.BoxGeometry(inn.w + 0.2, 0.1, inn.d + 0.2), toon({ color: PAL.o })); innRoof.position.set(inn.x, inn.h + 0.05, inn.z);
   for (const m of [innMesh, innRoof]) m.castShadow = m.receiveShadow = true;

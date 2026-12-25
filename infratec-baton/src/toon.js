@@ -13,8 +13,7 @@ export const toon = (o = {}) => new THREE.MeshToonMaterial({ gradientMap: grad, 
 
 const NOISE = /* glsl */`
   float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-  float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash12(i), hash12(i + vec2(1, 0)), f.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), f.x), f.y); }
-  float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * n2(p); p *= 2.03; a *= 0.5; } return s; }`;
+  float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash12(i), hash12(i + vec2(1, 0)), f.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), f.x), f.y); }`;
 
 // 水：濃い青・明るい青・白い流れの3色を、流れる縞で塗り分ける。
 // uMask：中心(x,z)と半径の円の中だけ（あふれた水）。uHole：四角い穴（こわれた所）。uLight：夜の暗さ（掛ける色）
@@ -47,39 +46,25 @@ export function water(opts = {}) {
   }));
 }
 
-// 背景の空：画面いっぱいの板。夕方と嵐の夜を uNight でまぜる。絵（テクスチャ）があればそれを使う
-export function skyPlane() {
+// 背景の空：画面いっぱいの板。夕焼けと嵐の夜の絵を、同じ位置に重ねて uNight でまぜる（雲の形が同じなので二重に見えない）
+export function skyPlane(paint) {
   const mat = noOutline(new THREE.ShaderMaterial({
     depthWrite: false, depthTest: false,
     uniforms: {
       uNight: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1 },
-      tDusk: { value: null }, tNight: { value: null }, uHasTex: { value: 0 }, uTexAspect: { value: 1.5 },
+      tDusk: { value: paint.dusk }, tNight: { value: paint.storm }, uTexAspect: { value: paint.dusk.image.width / paint.dusk.image.height },
     },
     vertexShader: /* glsl */`varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.9999, 1.0); }`,
     fragmentShader: /* glsl */`
-      ${NOISE}
-      uniform float uNight; uniform float uFlash; uniform float uTime; uniform float uAspect; uniform sampler2D tDusk; uniform sampler2D tNight; uniform float uHasTex; uniform float uTexAspect;
+      uniform float uNight; uniform float uFlash; uniform float uTime; uniform float uAspect; uniform sampler2D tDusk; uniform sampler2D tNight; uniform float uTexAspect;
       varying vec2 vUv;
-      vec3 srgb(vec3 c) { return pow(c, vec3(2.2)); }
       void main() {
-        vec2 p = vUv;
-        vec3 dusk, night;
-        if (uHasTex > 0.5) {
-          // 画面をおおうように絵を合わせる（はみ出しは切る）
-          vec2 uv = p - 0.5; if (uAspect > uTexAspect) uv.y *= uTexAspect / uAspect; else uv.x *= uAspect / uTexAspect; uv += 0.5;
-          uv.x += uTime * 0.004;
-          dusk = texture2D(tDusk, uv).rgb; night = texture2D(tNight, uv).rgb;
-        } else {
-          // 絵がないとき：グラデーションと、塗り分けた雲
-          float c = fbm(vec2(p.x * uAspect * 2.2 + uTime * 0.02, p.y * 3.0));
-          float band = smoothstep(0.45, 0.47, c) + smoothstep(0.6, 0.62, c);
-          dusk = mix(srgb(vec3(0.97, 0.66, 0.45)), srgb(vec3(0.30, 0.42, 0.68)), smoothstep(0.1, 0.95, p.y));
-          dusk = mix(dusk, mix(srgb(vec3(1.0, 0.82, 0.70)), srgb(vec3(0.62, 0.52, 0.72)), p.y), band * 0.45);
-          night = mix(srgb(vec3(0.20, 0.25, 0.38)), srgb(vec3(0.07, 0.09, 0.17)), smoothstep(0.1, 0.95, p.y));
-          night = mix(night, srgb(vec3(0.28, 0.33, 0.47)), band * 0.5);
-        }
-        vec3 col = mix(dusk, night, uNight);
-        col = mix(col, srgb(vec3(0.86, 0.9, 1.0)), uFlash * 0.75);
+        // 画面をおおうように合わせる（はみ出しは切る）。ふちが出ない幅だけ、ゆっくり横に流す
+        vec2 uv = (vUv - 0.5) * 0.96;
+        if (uAspect > uTexAspect) uv.y *= uTexAspect / uAspect; else uv.x *= uAspect / uTexAspect;
+        uv += vec2(0.5 + 0.019 * sin(uTime * 0.05), 0.5);
+        vec3 col = mix(texture2D(tDusk, uv).rgb, texture2D(tNight, uv).rgb, uNight);
+        col = mix(col, vec3(0.72, 0.79, 1.0), uFlash * 0.75);
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`,
