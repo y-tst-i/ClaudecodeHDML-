@@ -24,12 +24,13 @@ export function water(opts = {}) {
     uniforms: {
       uTime: { value: 0 }, uDeep: { value: c(opts.deep ?? '#1f86c9') }, uMid: { value: c(opts.mid ?? '#47b7ea') }, uFoam: { value: c(opts.foam ?? '#f4fbff') },
       uFlow: { value: new THREE.Vector2(0, 1) }, uMask: { value: new THREE.Vector4(0, 0, 999, 0) }, uHole: { value: new THREE.Vector4(0, 0, 0, 0) },
+      uFront: { value: 999 }, uRoof: { value: new THREE.Vector2(0, 0) },   // 流れてくる水の先頭（z）と、道の下で暗くなる所（z の範囲）
       uSpeed: { value: opts.speed ?? 0.6 }, uLight: { value: new THREE.Color(1, 1, 1) }, uScale: { value: opts.scale ?? 1 },
     },
     vertexShader: /* glsl */`varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */`
       ${NOISE}
-      uniform float uTime; uniform vec3 uDeep; uniform vec3 uMid; uniform vec3 uFoam; uniform vec2 uFlow; uniform vec4 uMask; uniform vec4 uHole; uniform float uSpeed; uniform vec3 uLight; uniform float uScale;
+      uniform float uTime; uniform vec3 uDeep; uniform vec3 uMid; uniform vec3 uFoam; uniform vec2 uFlow; uniform vec4 uMask; uniform vec4 uHole; uniform float uFront; uniform vec2 uRoof; uniform float uSpeed; uniform vec3 uLight; uniform float uScale;
       varying vec3 vW;
       void main() {
         float d = length(vW.xz - uMask.xy);
@@ -39,6 +40,8 @@ export function water(opts = {}) {
         vec2 q = vec2(dot(vW.xz, vec2(uFlow.y, -uFlow.x)), dot(vW.xz, uFlow)) * uScale;
         float s = n2(vec2(q.x * 2.6, q.y * 0.7 - uTime * uSpeed * 1.4)) * 0.62 + n2(vec2(q.x * 6.0, q.y * 1.8 - uTime * uSpeed * 2.6)) * 0.38;
         vec3 col = s < 0.5 ? uDeep : (s < 0.68 ? uMid : uFoam);
+        float fr = uFront + 0.5 * n2(vec2(vW.x * 2.2, uTime * 1.6)) - vW.z; if (fr < 0.0) discard; if (fr < 0.3 && uFront < 900.0) col = uFoam;
+        if (vW.z > uRoof.x && vW.z < uRoof.y) col *= 0.5;
         // ふちの白い泡
         if (d > edge - 0.12 && uMask.z < 900.0) col = uFoam;
         gl_FragColor = vec4(col * uLight, 1.0);

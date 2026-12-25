@@ -283,7 +283,8 @@ export function createTown(paint) {
     rainMat.color.copy(lerpC('#ffffff', '#cfe0ff', n));
     // 水
     river.material.uniforms.uTime.value = t; flood.material.uniforms.uTime.value = t; pit.material.uniforms.uTime.value = t;
-    river.position.y = -0.42 + s.level * 0.34;
+    river.position.y = -0.42 + s.level * 0.34; river.visible = s.front !== -99; river.material.uniforms.uFront.value = s.front ?? 999;
+    if (s.fall < 0) river.material.uniforms.uRoof.value.set(AZ0, AZ1); else river.material.uniforms.uRoof.value.set(0, 0);
     flood.material.uniforms.uMask.value.z = s.flood; flood.visible = s.flood > 0.01;
     pit.visible = s.fall >= 0;
     river.material.uniforms.uHole.value.copy(s.fall >= 0 ? HOLE : NOHOLE);
@@ -301,15 +302,19 @@ export function createTown(paint) {
       deckL.rotation.z = deckR.rotation.z = 0; deckL.position.y = deckR.position.y = 0;
       wallL.rotation.z = wallR.rotation.z = 0; wallL.position.y = wallR.position.y = RFLOOR + H / 2;
     }
+    // 直した道路：上から降りてきて、はまる（lay 0〜1）。古い壁は、新しい箱に入れかわっている
+    const lay = s.lay; deckL.visible = deckR.visible = lay === undefined || lay > 0.001; wallL.visible = wallR.visible = lay === undefined;
+    if (lay !== undefined) deckL.position.y = deckR.position.y = (1 - lay) * 2.4 + 0.002;
     // 車とライト
     cars.forEach((c, i) => {
       const span = 2 * S + 1;
       const u = (((t * c.sp / span + c.ph) % 1) + 1) % 1;
       let x = -S - 0.5 + u * span; if (c.dir < 0) x = -x;
       let vis = true;
-      if (s.stopCars) {
-        const stop = c.dir > 0 ? RX0 - 0.6 - i * 0.55 - (s.carBack ?? 0) : RX1 + 0.6 + i * 0.5 + (s.carBack ?? 0);
-        if (c.dir > 0) { if (x > RX0 - 0.3) vis = false; else x = Math.min(x, stop); } else { if (x < RX1 + 0.3) vis = false; else x = Math.max(x, stop); }
+      const go = s.carGo ?? -1;   // 道が開いてからの秒：止まっていた列が、順に動きだす
+      if (s.stopCars || go >= 0) {
+        const run = Math.max(0, go) * 2, stop = c.dir > 0 ? RX0 - 0.6 - i * 0.55 - (s.carBack ?? 0) + run : RX1 + 0.6 + i * 0.5 + (s.carBack ?? 0) - run;
+        if (c.dir > 0) { if (go < 0 && x > RX0 - 0.3) vis = false; else x = Math.min(x, stop); } else { if (go < 0 && x < RX1 + 0.3) vis = false; else x = Math.max(x, stop); }
       }
       o.position.set(x, vis ? 0 : -50, c.lane); o.rotation.set(0, c.dir > 0 ? 0 : Math.PI, 0); o.scale.setScalar(1); o.updateMatrix();
       carMesh.setMatrixAt(i, o.matrix); carTop.setMatrixAt(i, o.matrix);

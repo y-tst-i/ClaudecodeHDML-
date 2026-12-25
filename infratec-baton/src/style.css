@@ -72,9 +72,9 @@ body[data-phase="intro"] #say, body[data-phase="next"] #say { opacity: 0; transi
 
 /* 試験室：箱の形を変える */
 /* 地を真っ白（不透明）にすると、うしろの絵の一部が白く抜ける環境があるので、ほんの少し透かす */
-#lab, #fit, #week { position: absolute; left: 48px; bottom: 48px; width: 440px; padding: 16px; background: rgba(255,255,255,0.97); border: 1px solid #000; display: grid; gap: 8px; opacity: 0; visibility: hidden; transform: translateY(8px); transition: opacity .3s, transform .3s, visibility 0s .3s; }
-#lab.on, #fit.on, #week.on { opacity: 1; visibility: visible; transform: none; transition: opacity .5s, transform .5s; }
-#lab p, #fit p, #week p { margin: 0 0 8px; font-size: 13px; font-weight: 700; justify-self: start; background: #000; color: #fff; padding: 0 8px; line-height: 24px; }
+#lab, #fit, #week, #choose, #end { position: absolute; left: 48px; bottom: 48px; width: 440px; padding: 16px; background: rgba(255,255,255,0.97); border: 1px solid #000; display: grid; gap: 8px; opacity: 0; visibility: hidden; transform: translateY(8px); transition: opacity .3s, transform .3s, visibility 0s .3s; }
+#lab.on, #fit.on, #week.on, #choose.on, #end.on { opacity: 1; visibility: visible; transform: none; transition: opacity .5s, transform .5s; }
+#lab p, #fit p, #week p, #choose p { margin: 0 0 8px; font-size: 13px; font-weight: 700; justify-self: start; background: #000; color: #fff; padding: 0 8px; line-height: 24px; }
 .set { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; }
 .seg { grid-column: 2 / 4; display: grid; grid-template-columns: repeat(3, 1fr); }
 .seg .btn { padding: 0; margin-left: -1px; }
@@ -97,6 +97,21 @@ body[data-phase="intro"] #say, body[data-phase="next"] #say { opacity: 0; transi
 #tray { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .btn:disabled, .btn:disabled:hover { background: #e6e6e6; color: #888; border-color: #bbb; cursor: default; }
 #week.busy .day { pointer-events: none; }
+/* 品質管理：長押しのボタン。終わり：6つのバトンと、最後の言葉 */
+#press { position: absolute; left: 48px; bottom: 48px; width: 240px; opacity: 0; visibility: hidden; transition: opacity .3s, background-color .15s; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#press.on { opacity: 1; visibility: visible; }
+#press.primary:active { background: #e2452c; border-color: #e2452c; }
+#exam { position: absolute; left: 48px; bottom: 96px; width: 440px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; opacity: 0; visibility: hidden; transition: opacity .3s; }
+#exam.on { opacity: 1; visibility: visible; }
+#exam div { background: rgba(255,255,255,0.97); border-top: 4px solid #c9ced3; padding: 4px 8px 8px; display: grid; font-size: 12px; line-height: 20px; }
+#exam b { font-size: 13px; line-height: 24px; white-space: nowrap; }
+#exam .good { border-color: #2f9e55; } #exam .good b { color: #1f7a3f; }
+#exam .bad { border-color: #e2452c; } #exam .bad b { color: #c5321c; }
+#picks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#picks .btn { padding: 0; text-align: left; }
+#picks i { display: inline-block; width: 24px; height: 30px; margin-right: 8px; vertical-align: top; }
+#end .logo { height: 32px; width: auto; justify-self: start; }
+#end p { margin: 8px 0; font-size: 14px; line-height: 1.8; font-weight: 500; }
 /* 営業：町の中の「？」と、下の短い案内 */
 .mark { position: absolute; left: 0; top: 0; padding: 0 12px 0 0; border-color: #000; opacity: 0; visibility: hidden; transition: background-color .15s, color .15s, opacity .4s; }
 .mark::before { content: ""; position: absolute; inset: -8px; }
@@ -134,7 +149,7 @@ body.day #relay::before { background: linear-gradient(rgba(255,255,255,0.9) 70%,
 body.day #relay i { background: rgba(0,0,0,0.14); }
 body.day #relay span { color: rgba(0,0,0,0.5); }
 body.day #relay li.now span { color: #000; }
-body.review #relay li:nth-child(-n+5) { pointer-events: auto; cursor: pointer; }
+body.review #relay li { pointer-events: auto; cursor: pointer; }
 body.relay #say { top: 136px; }
 
 @media (max-width: 720px) {
@@ -146,7 +161,7 @@ body.relay #say { top: 136px; }
   body.day.cont #veil { background: linear-gradient(0deg, rgba(255,255,255,0.95) 0, rgba(255,255,255,0.86) 40%, rgba(255,255,255,0) 62%); }
   #cards { left: 16px; right: 16px; bottom: 24px; width: auto; }
   .card { min-height: 64px; font-size: 14px; }
-  #lab, #fit, #week { left: 16px; right: 16px; bottom: 16px; width: auto; }
+  #lab, #fit, #week, #choose, #end { left: 16px; right: 16px; bottom: 16px; width: auto; }
   h1 { font-size: 64px; }
   h1.mid { font-size: 28px; }
   .body { font-size: 13px; line-height: 1.9; margin-bottom: 16px; }
@@ -155,6 +170,9 @@ body.relay #say { top: 136px; }
   #say[data-kind="req"] h2 { font-size: 28px; }
   #say p { font-size: 13px; }
   #hint { left: 24px; right: 24px; bottom: 32px; text-align: center; }
+  #exam { left: 24px; right: 24px; bottom: 80px; width: auto; gap: 4px; }
+  #exam div { padding: 4px 4px 8px 6px; }
+  #press { left: 24px; right: 24px; bottom: 32px; width: auto; }
   #next { left: 24px; right: 24px; bottom: 32px; }
   #take { left: 24px; right: 24px; bottom: 32px; }
   #relay { top: 56px; left: 16px; right: 16px; gap: 4px; }

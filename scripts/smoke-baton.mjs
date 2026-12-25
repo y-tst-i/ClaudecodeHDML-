@@ -1,5 +1,5 @@
 // バトンを、はじめから今ある最後の場面まで、ボタンを押して通しで確かめる。
-//   node scripts/smoke-baton.mjs [phone|pc] [a|b|c]   （時計を3倍速にする。a：はじめ〜技術営業、b：開発・営業、c：設計・製造管理。同時に走らせてよい）
+//   node scripts/smoke-baton.mjs [phone|pc] [a|b|c|d]   （時計を3倍速にする。a：はじめ〜技術営業、b：開発・営業、c：設計・製造管理、d：品質管理・終わり。同時に走らせてよい）
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
@@ -13,7 +13,7 @@ page.setDefaultTimeout(90000);
 await page.addInitScript(() => { const p = performance.now.bind(performance); performance.now = () => p() * 3; });
 const errs = []; page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
 const say = async (msg) => console.log(msg, JSON.stringify(await page.evaluate(() => ({ ...window.__app.state(), 文字: document.querySelector('#sayTitle').textContent }))));
-const url = `http://localhost:${server.address().port}/`, part = process.argv[3] ?? 'abc';
+const url = `http://localhost:${server.address().port}/`, part = process.argv[3] ?? 'abcd';
 // ほしい物が出るまで、文をタップで進める（ボタンと、画面の何もない所を、かわるがわる）
 let taps = 0;
 const until = async (sel) => {
@@ -89,7 +89,23 @@ if (part.includes('c')) {
   await day(4); await day(6); await card('2,000'); await card('1,990'); await runPlan('そろった');
   await until('#take.on'); await say('次のバトンが出た'); await page.click('#take');
   await until('#cont.on'); await say('品質管理の手前まで来た');
-  await page.click('#goJob'); await page.waitForFunction(() => window.__app.state().phase === 'pm' && window.__app.state().t < 3); console.log('製造管理をもう一度、ができた');
+  await page.click('#goJob'); await page.waitForFunction(() => window.__app.state().phase === 'qc' && window.__app.state().t < 3); console.log('品質管理へ進めた');
+}
+if (part.includes('d')) {
+  // 品質管理：とちゅうではなす（こわれない）→ 4つこわす → 出荷する（考え直す）→ 止める
+  await page.goto(url + '?at=next&job=6'); await until('#cont.on'); await page.click('#goJob'); const out = []; page.on('request', (r) => out.push(r.url()));
+  const S = () => page.evaluate(() => window.__app.state()), hold = async (sel) => { await until('#press.on'); const b = await page.locator(sel).boundingBox(); await page.mouse.move(b.x + b.width * 0.8, b.y + b.height * 0.5); await page.mouse.down(); };
+  await hold('#press'); await page.waitForTimeout(250); await page.mouse.up(); await page.waitForTimeout(300); if ((await S()).broke !== 0) throw new Error('はなしたのに、こわれた'); await say('とちゅうではなした');
+  for (let i = 1; i <= 4; i++) { await hold(i % 2 ? '#press' : 'canvas'); await page.waitForFunction((n) => window.__app.state().broke === n, i); await page.mouse.up(); await say(i + '個目がこわれた'); }
+  await until('#cards.on'); await page.locator('#cards .card', { hasText: '出荷する' }).click(); await page.waitForFunction(() => document.querySelector('#sayTitle').textContent.includes('本当に')); await say('出荷する、を選んだ');
+  await page.locator('#cards .card', { hasText: '止める' }).click(); await until('#take.on'); await say('最後のバトンが出た'); await page.click('#take'); await until('#cont.on'); await say('町へ行く手前'); await page.click('#goJob');
+  // 終わり：最後の1本を入れる → バトンを選ぶ → 選び直す → はじめへ
+  await until('#hint.on:has-text("引っぱる")'); await page.mouse.move(view.width / 2, view.height * 0.9); await page.mouse.down(); await page.mouse.move(view.width / 2 + 40, view.height * 0.1, { steps: 8 }); await page.mouse.up();
+  await page.waitForFunction(() => window.__app.state().done !== null); await say('最後の1本が入った');
+  await until('#choose.on'); await say('6つのバトンが並んだ'); await page.locator('#picks button', { hasText: '設計' }).click(); await until('#end.on'); await page.waitForTimeout(500); await page.screenshot({ path: `out/probe/baton-end-${process.argv[2] ?? 'phone'}.png` }); await say('設計を選んだ');
+  await page.click('#other'); await until('#choose.on'); await page.locator('#picks button', { hasText: '開発' }).click(); await until('#end.on'); await say('開発を選び直した');
+  const sent = out.filter((u) => !/^(blob|data):|^https:\/\/fonts\.(gstatic|googleapis)\.com\//.test(u)); /* 書体の読み込みだけは除く */ if (sent.length) throw new Error('外へ送っている: ' + sent.join(' ')); console.log('選んだバトンは、どこにも送っていない');
+  await page.click('#restart'); await page.waitForFunction(() => window.__app.state().phase === 'intro'); console.log('はじめに戻れた');
 }
 console.log(errs.length ? 'エラー: ' + errs.join(' / ') : 'エラーなし'); if (errs.length) process.exitCode = 1;
 await browser.close(); server.close();

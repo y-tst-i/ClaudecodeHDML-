@@ -8,9 +8,9 @@ function tint(from, to) {
   gr.addColorStop(0, from); gr.addColorStop(1, to); g.fillStyle = gr; g.fillRect(0, 0, 256, 8);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-export function createBaton() {
+export function createBaton(list = [[PAL.c, PAL.g], [PAL.c, PAL.y], [PAL.y, PAL.blue], [PAL.blue, PAL.g], [PAL.g, PAL.o], [PAL.o, PAL.r], [PAL.r, PAL.c]]) {   // 0：はじめ、1〜5：次の仕事へ（1＝開発）、6：町へ
   const group = new THREE.Group(); group.visible = false;
-  const tints = [[PAL.c, PAL.g], [PAL.c, PAL.y], [PAL.y, PAL.blue], [PAL.blue, PAL.g], [PAL.g, PAL.o], [PAL.o, PAL.r]].map((x) => tint(...x));   // 0：はじめ、1：開発へ、2：営業へ、3：設計へ、4：製造管理へ、5：品質管理へ
+  const tints = list.map((x) => tint(...x));
   const mat = toon({ map: tints[0], emissive: '#ffffff', emissiveMap: tints[0], emissiveIntensity: 0.35, transparent: true });
   const geo = new THREE.CylinderGeometry(0.2, 0.2, 1.6, 40, 1, false).rotateZ(Math.PI / 2), p = geo.attributes.position, uv = geo.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) + 0.8) / 1.6, 0.5);
