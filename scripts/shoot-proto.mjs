@@ -23,6 +23,8 @@ const ALL = {
     ['sethin', '?at=se&skip=30&ok=6.6,12.6,18.6', 31.2], ['sebaton', '?at=se&skip=36&ok=6.6,12.6,18.6', 36.6], ['next2', '?at=next&job=2', 2.2],
     ['dev0', '?at=dev&skip=2', 3.5], ['devdeep', '?at=dev&skip=6', 7.0], ['devthin', '?at=dev&skip=12', 13.4], ['devask', '?at=dev&skip=15', 15.5], ['devng', '?at=dev&skip=18&test=16-1-0', 19.2], ['devheavy', '?at=dev&skip=18&test=16-2-1', 19.6],
     ['devrun', '?at=dev&skip=17&test=16-1-1', 17.9], ['devok', '?at=dev&skip=19&test=16-1-1', 19.7], ['devtwo', '?at=dev&skip=26&test=16-1-1', 26.6], ['devbaton', '?at=dev&skip=31&test=16-1-1', 31.6], ['next3', '?at=next&job=3', 2.2],
+    ['eiplan', '?at=ei&skip=2', 3.4], ['eihire', '?at=ei&skip=7', 8.4], ['eiq', '?at=ei&skip=11', 12], ['eih1', '?at=ei&skip=12&hear=11', 13], ['eih3', '?at=ei&skip=18&hear=11,14,17', 19], ['eipull', '?at=ei&skip=22&hear=11,14,17', 23.8], ['eimid', '?at=ei&skip=22&hear=11,14,17&pull=0.5', 24],
+    ['eifill', '?at=ei&skip=28&hear=11,14,17&done=26', 28.2], ['eiyes', '?at=ei&skip=31&hear=11,14,17&done=26', 32.4], ['eiorder', '?at=ei&skip=36&hear=11,14,17&done=26', 37.4], ['eibaton', '?at=ei&skip=41&hear=11,14,17&done=26', 42], ['next4', '?at=next&job=4', 2.2],
   ],
   draft: [['intro', '', 2.5]],
 };

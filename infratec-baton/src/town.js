@@ -21,6 +21,7 @@ export const RX0 = 1.4, RX1 = 3.0;        // 水路の x 範囲
 export const RFLOOR = -0.7;               // 水路の底
 export const AZ0 = 0.3, AZ1 = 1.7;        // 横の道路（x 方向）の z 範囲
 export const BX0 = -3.4, BX1 = -2.2;      // 縦の道路（z 方向）の x 範囲
+export const LOT = { x: 4.15, z: 3.6, w: 1.7, d: 1.7 };   // 水路のわきの空き地（クレーンを置く所）
 export const CROSS = new THREE.Vector3((RX0 + RX1) / 2, 0, (AZ0 + AZ1) / 2);   // こわれる所
 
 // 色（採用サイトの色）
@@ -139,6 +140,9 @@ export function createTown(paint) {
   for (let z = -7.4; z <= 7.4; z += 0.9) { if (Math.abs(z - (AZ0 + AZ1) / 2) < 1.1) continue; trees.push({ x: RX0 - 0.5, z: z + 0.1 }, { x: RX1 + 0.5, z: z - 0.25 }); }
   for (let i = 0; i < 16; i++) { const x = -7.5 + rnd() * 15, z = -7.5 + rnd() * 15; if (free(x, z, 0.3) && !blocks.some((b) => Math.abs(b.x - x) < b.w / 2 + 0.3 && Math.abs(b.z - z) < b.d / 2 + 0.3)) trees.push({ x, z }); }
 
+  const inLot = (b, r) => Math.abs(b.x - LOT.x) < LOT.w / 2 + r && Math.abs(b.z - LOT.z) < LOT.d / 2 + r;
+  for (const [list, r] of [[blocks, 0.35], [trees, 0.12]]) for (let i = list.length - 1; i >= 0; i--) if (!list[i].inn && inLot(list[i], r)) list.splice(i, 1);
+
   // ---------- 島：地面と側面 ----------
   const gmat = withRoad(toon({ map: groundTexture() }), paint.road);
   const fixUV = (mesh) => { const uv = mesh.geometry.attributes.uv, p = mesh.geometry.attributes.position; for (let i = 0; i < uv.count; i++) { const x = p.getX(i) + mesh.position.x, z = p.getZ(i); uv.setXY(i, (x + S) / (2 * S), 1 - (z + S) / (2 * S)); } uv.needsUpdate = true; };
@@ -147,6 +151,7 @@ export function createTown(paint) {
   topL.receiveShadow = topR.receiveShadow = true;
   for (const m of [topL, topR]) noOutline(m.material);
   world.add(topL, topR);
+  const lot = new THREE.Mesh(new THREE.PlaneGeometry(LOT.w, LOT.d).rotateX(-Math.PI / 2), noOutline(toon({ color: '#c9b78f' }))); lot.position.set(LOT.x, 0.008, LOT.z); lot.receiveShadow = true; world.add(lot);
   const sideMat = toon({ color: '#b5a98e' });
   const bodyL = new THREE.Mesh(new THREE.BoxGeometry(RX0 + S, TH, 2 * S), sideMat); bodyL.position.set((-S + RX0) / 2, -TH / 2 - 0.03, 0);
   const bodyR = new THREE.Mesh(new THREE.BoxGeometry(S - RX1, TH, 2 * S), sideMat); bodyR.position.set((RX1 + S) / 2, -TH / 2 - 0.03, 0);

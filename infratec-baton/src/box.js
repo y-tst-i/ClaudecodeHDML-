@@ -23,3 +23,9 @@ export function makeTruck(cab) {
   for (const x of [-0.32, -0.14, 0.3]) for (const z of [-0.17, 0.17]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.07, 18).rotateX(Math.PI / 2), toon({ color: '#23262b' })); m.position.set(x, 0.07, z); g.add(m); }
   return g;
 }
+// 線分 [p, q] を、始まりから k（0〜1）まで伸ばして、太さ th の棒で描く
+const O = new THREE.Object3D(), A = new THREE.Vector3(), B = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0);
+export function stroke(mesh, i, [p, q], k, th) {
+  A.set(...p); B.set(...q).sub(A); const len = B.length(); B.normalize(); O.quaternion.setFromUnitVectors(X, B); O.position.copy(A).addScaledVector(B, (len * k) / 2);
+  O.scale.set(Math.max(1e-4, len * k + (k > 0.99 ? th : 0)), k > 0 ? th : 1e-4, k > 0 ? th : 1e-4); O.updateMatrix(); mesh.setMatrixAt(i, O.matrix);
+}

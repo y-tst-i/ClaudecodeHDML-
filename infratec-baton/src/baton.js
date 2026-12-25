@@ -10,7 +10,7 @@ function tint(from, to) {
 }
 export function createBaton() {
   const group = new THREE.Group(); group.visible = false;
-  const tints = [[PAL.c, PAL.g], [PAL.c, PAL.y], [PAL.y, PAL.blue]].map((x) => tint(...x));   // 0：はじめ、1：開発へ、2：営業へ
+  const tints = [[PAL.c, PAL.g], [PAL.c, PAL.y], [PAL.y, PAL.blue], [PAL.blue, PAL.g]].map((x) => tint(...x));   // 0：はじめ、1：開発へ、2：営業へ、3：設計へ
   const mat = toon({ map: tints[0], emissive: '#ffffff', emissiveMap: tints[0], emissiveIntensity: 0.35, transparent: true });
   const geo = new THREE.CylinderGeometry(0.2, 0.2, 1.6, 40, 1, false).rotateZ(Math.PI / 2), p = geo.attributes.position, uv = geo.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) + 0.8) / 1.6, 0.5);

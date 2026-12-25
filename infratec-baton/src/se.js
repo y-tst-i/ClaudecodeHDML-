@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { toon, noOutline } from './toon.js';
 import { smooth, clamp01, CROSS, RX0, RX1, RFLOOR, AZ0, AZ1, PAL } from './town.js';
-import { boxPoints, boxGeo, makeTruck } from './box.js';
+import { designSheet } from './sheet.js';
+import { boxPoints, boxGeo, makeTruck, stroke } from './box.js';
 
 // 1つ目の仕事「技術営業」：雨上がりの朝、建設コンサルタントと町の役所に、直し方を提案する。
 // 絵は「場面が始まってからの時間 t」と「いつ、どのカードを選んだか a」だけで決まる。
@@ -85,40 +86,6 @@ export function person({ coat, pants, helmet, skin = '#f3cdae' }) {
   else add(new THREE.SphereGeometry(0.096, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), '#3a3230', [0, 0.082, -0.01], head);
   return { g, head, armL, armR };
 }
-// 工事の設計図（紙）。製品の所だけ別の紙に描き、あとから入れる
-function paper() {
-  const W = 1200, H = 860, mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
-  const base = mk(), prod = mk(), g = base.getContext('2d'), p = prod.getContext('2d');
-  const tb = new THREE.CanvasTexture(base), tp = new THREE.CanvasTexture(prod); tb.colorSpace = tp.colorSpace = THREE.SRGBColorSpace;
-  const draw = () => {
-    g.fillStyle = '#fdfcf7'; g.fillRect(0, 0, W, H);
-    g.strokeStyle = '#d7e4ee'; g.lineWidth = 2; for (let x = 40; x < W; x += 40) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } for (let y = 30; y < H; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
-    g.strokeStyle = '#26344a'; g.lineWidth = 6; g.strokeRect(24, 24, W - 48, H - 48);
-    g.fillStyle = '#26344a'; g.font = '900 52px "Noto Sans JP", sans-serif'; g.textBaseline = 'middle'; g.fillText('工事の設計図', 72, 96);
-    // 土と道路の断面、まん中に水路
-    g.fillStyle = '#e9e0cc'; g.fillRect(72, 330, 260, 420); g.fillRect(868, 330, 260, 420); g.fillRect(332, 690, 536, 60);
-    g.lineWidth = 5; g.beginPath(); g.moveTo(72, 330); g.lineTo(332, 330); g.lineTo(332, 690); g.lineTo(868, 690); g.lineTo(868, 330); g.lineTo(1128, 330); g.stroke();
-    g.fillStyle = '#97a0aa'; g.fillRect(72, 300, 260, 28); g.fillRect(868, 300, 260, 28);
-    g.lineWidth = 3; for (let i = 0; i < 9; i++) for (const x0 of [72, 868]) { const y = 380 + i * 40; g.beginPath(); g.moveTo(x0 + 20 + (i % 2) * 40, y + 24); g.lineTo(x0 + 60 + (i % 2) * 40, y - 8); g.moveTo(x0 + 140 + (i % 2) * 40, y + 24); g.lineTo(x0 + 180 + (i % 2) * 40, y - 8); g.stroke(); }
-    // 寸法線
-    g.lineWidth = 4; g.beginPath(); g.moveTo(332, 800); g.lineTo(868, 800); g.moveTo(332, 780); g.lineTo(332, 820); g.moveTo(868, 780); g.lineTo(868, 820); g.stroke();
-    // 製品：箱の形と、その上の道路
-    p.clearRect(0, 0, W, H);
-    p.fillStyle = '#97a0aa'; p.fillRect(332, 300, 536, 28);
-    p.fillStyle = PAL.c; p.fillRect(338, 332, 524, 352);
-    const inner = () => { p.beginPath(); [[438, 392], [762, 392], [802, 432], [802, 584], [762, 624], [438, 624], [398, 584], [398, 432]].forEach((q, i) => p[i ? 'lineTo' : 'moveTo'](...q)); p.closePath(); };
-    p.save(); inner(); p.clip(); p.clearRect(398, 392, 404, 232); p.fillStyle = '#cfeaf6'; p.fillRect(398, 540, 404, 84); p.restore();
-    p.strokeStyle = '#0b5f86'; p.lineWidth = 8; p.strokeRect(338, 332, 524, 352); inner(); p.stroke();
-    tb.needsUpdate = tp.needsUpdate = true;
-  };
-  draw(); document.fonts?.load('900 52px "Noto Sans JP"', '工事の設計図').then(draw, () => {});
-  const mat = (map, o) => noOutline(new THREE.MeshBasicMaterial({ map, transparent: true, ...o }));
-  const grp = new THREE.Group(), geo = new THREE.PlaneGeometry(1, H / W);
-  const sh = new THREE.Mesh(geo, noOutline(new THREE.MeshBasicMaterial({ color: '#0a1428', transparent: true, opacity: 0.25, depthWrite: false }))); sh.position.set(0.02, -0.025, -0.01); sh.renderOrder = 30;
-  const b = new THREE.Mesh(geo, mat(tb)); b.renderOrder = 31; const q = new THREE.Mesh(geo, mat(tp)); q.renderOrder = 32;
-  grp.add(sh, b, q); return { grp, prod: q };
-}
-
 export function createSe(scene) {
   const root = new THREE.Group(); scene.add(root);
   // ---------- 人（顔は描かない） ----------
@@ -149,11 +116,9 @@ export function createSe(scene) {
   const CX = 4.1, crane = [[[CX, 0, 1], [CX, 1.5, 1]], [[CX + 0.5, 1.28, 1], [CROSS.x, 2.2, 1]], [[CROSS.x, 2.2, 1], [CROSS.x, 0, 1]], [[CX - 0.32, 0.04, 0.68], [CX + 0.32, 0.04, 0.68]], [[CX - 0.32, 0.04, 1.32], [CX + 0.32, 0.04, 1.32]], [[CX - 0.32, 0.04, 0.68], [CX - 0.32, 0.04, 1.32]], [[CX + 0.32, 0.04, 0.68], [CX + 0.32, 0.04, 1.32]]];
   const cr = new THREE.InstancedMesh(bar, line, crane.length); cr.frustumCulled = false; cr.renderOrder = 12; root.add(cr);
 
-  const sheet = paper(); scene.add(sheet.grp);
+  const sheet = designSheet(); scene.add(sheet.grp);
 
-  const o = new THREE.Object3D(), A = new THREE.Vector3(), B = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0), F = new THREE.Vector3();
-  // 線分を、始まりから k（0〜1）まで伸ばして描く
-  const stroke = (mesh, i, [p, q], k, th) => { A.set(...p); B.set(...q).sub(A); const len = B.length(); B.normalize(); o.quaternion.setFromUnitVectors(X, B); o.position.copy(A).addScaledVector(B, (len * k) / 2); o.scale.set(Math.max(1e-4, len * k + (k > 0.99 ? th : 0)), k > 0 ? th : 1e-4, k > 0 ? th : 1e-4); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); };
+  const o = new THREE.Object3D();
 
   function update(on, t, a, cam) {
     root.visible = on; if (!on) { sheet.grp.visible = false; return; }
@@ -196,14 +161,7 @@ export function createSe(scene) {
     }
 
     // ---------- 工事の設計図 ----------
-    const show = e < 0 ? 0 : smooth(0, 0.7, e) * (1 - smooth(SHEET - 0.5, SHEET, e));
-    sheet.grp.visible = show > 0.001;
-    if (sheet.grp.visible) {
-      const D = 4, vh = 2 * D * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2), vw = vh * cam.aspect, wide = cam.aspect >= 0.8, w = wide ? Math.min(vw * 0.5, vh * 0.98) : vw * 0.88;
-      F.set(wide ? vw * 0.19 : 0, (wide ? -0.02 : -0.1) * vh - (1 - show) * vh * 0.9, -D).applyQuaternion(cam.quaternion);
-      sheet.grp.position.copy(cam.position).add(F); sheet.grp.quaternion.copy(cam.quaternion); sheet.grp.rotateZ(-0.03 * show); sheet.grp.scale.setScalar(w);
-      const q = smooth(0.9, 1.5, e); sheet.prod.material.opacity = q; sheet.prod.position.set(0, 0.35 * (1 - q), 0.01);
-    }
+    sheet.place(e < 0 ? 0 : smooth(0, 0.7, e) * (1 - smooth(SHEET - 0.5, SHEET, e)), smooth(0.9, 1.5, e), cam);
   }
   return { update };
 }
