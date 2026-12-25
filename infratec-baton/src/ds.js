@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { noOutline } from './toon.js';
+import { AMB, noOutline } from './toon.js';
 import { smooth, clamp01, PAL } from './town.js';
 import { createRoom } from './room.js';
 import { boxGeo, boxPoints, stroke } from './box.js';
@@ -22,6 +22,8 @@ const okAt = (a) => { const l = a.fit.at(-1); return l?.mm === 10 ? l.t + DROP :
 export const tracing = (t, a) => a.traced === null && t >= T0;
 export const fitting = (t, a) => t >= askAt(a) && okAt(a) === Infinity && t >= (a.fit.at(-1)?.t ?? -9) + DROP;
 
+export const stops = (a) => [T0, ...(a.traced === null ? [] : [a.traced + RISE, askAt(a)]), ...(okAt(a) < Infinity ? [okAt(a) + FIT, okAt(a) + FIT + SHEET] : [])];
+
 export function view(t, a) {
   if (t < 0.7) return { key: '-' };
   if (t < T0) return { key: 'i0', who: '総合技術研究所', title: '現場に合わせて、\n製品の図面を引く。', sub: '注文書と、現場の寸法が届いた。' };
@@ -42,7 +44,7 @@ export function camParams(t, a, aspect) {
   const wide = aspect >= 0.8, tv = 0.5735, k = smooth(0, 3, t);
   const turn = a.traced === null ? 0 : smooth(0.9, 2.6, t - a.traced) * (1 - smooth(RISE - 0.6, RISE + 0.8, t - a.traced)), side = a.traced === null ? 0 : smooth(RISE, RISE + 1.6, t - a.traced);
   const dist = Math.max((4.95 + 0.45 * side) / (tv * aspect), 10.4), w = dist * tv * aspect;
-  return { yaw: 0.02 + 0.03 * Math.sin(t * 0.17) + 0.34 * turn + 0.1 * side, pitch: 0.05 + 0.12 * (1 - k) + 0.16 * turn + 0.1 * side, dist: dist * (1 + 0.22 * (1 - k)), x: wide ? -w * 0.17 : 0, y: wide ? 2.15 : 1.75, z: 0 };
+  return { yaw: 0.02 + 0.03 * Math.sin(AMB.value * 0.17) + 0.34 * turn + 0.1 * side, pitch: 0.05 + 0.12 * (1 - k) + 0.16 * turn + 0.1 * side, dist: dist * (1 + 0.22 * (1 - k)), x: wide ? -w * 0.17 : 0, y: wide ? 2.15 : 1.75, z: 0 };
 }
 
 // ---------- なぞる ----------
@@ -127,7 +129,7 @@ export function createDs() {
     bad.forEach((q, i) => tag(q, over.visible && (extra === 10 ? 0 : extra === 5 ? 1 : 2) === i, GAP / 2 - 0.42, YB + 1.42));
     // ---------- 人 ----------
     const joy = e >= 0 && e < 2.2 ? Math.abs(Math.sin(e * 5.4)) * (1 - e / 2.2) : 0, sad = over.visible && l && t < l.t + 4;
-    [you, mate].forEach((p, i) => { p.g.position.y = 0.16 * joy; p.head.rotation.z = sad ? 0.3 * (i ? -1 : 1) : 0; p.head.rotation.x = 0.03 * Math.sin(t * 1.4 + i * 2); p.armL.rotation.set(-2.6 * joy, 0, -0.16); p.armR.rotation.set(-2.6 * joy - (on && !i ? 2.0 + 0.2 * Math.sin(t * 4) : 0), 0, 0.16); });
+    [you, mate].forEach((p, i) => { p.g.position.y = 0.16 * joy; p.head.rotation.z = sad ? 0.3 * (i ? -1 : 1) : 0; p.head.rotation.x = 0.03 * Math.sin(AMB.value * 1.4 + i * 2); p.armL.rotation.set(-2.6 * joy, 0, -0.16); p.armR.rotation.set(-2.6 * joy - (on && !i ? 2.0 + 0.2 * Math.sin(t * 4) : 0), 0, 0.16); });
     ty.visible = tm.visible = e < FIT;
     baton.update(s, 1);
     const w = e - FIT; paper.place(smooth(0, 0.7, w) * (1 - smooth(SHEET - 0.6, SHEET, w)), smooth(1.5, 1.8, w), cam);

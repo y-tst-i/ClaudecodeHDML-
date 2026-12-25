@@ -27,6 +27,8 @@ const ALL = {
     ['eifill', '?at=ei&skip=28&hear=11,14,17&done=26', 28.2], ['eiyes', '?at=ei&skip=31&hear=11,14,17&done=26', 32.4], ['eiorder', '?at=ei&skip=36&hear=11,14,17&done=26', 37.4], ['eibaton', '?at=ei&skip=41&hear=11,14,17&done=26', 42], ['next4', '?at=next&job=4', 2.2],
     ['ds0', '?at=ds&skip=2', 3.6], ['dstrace', '?at=ds&skip=6&trace=0.6', 6.6], ['dsrise', '?at=ds&skip=10&traced=8', 11.4], ['dsrow', '?at=ds&skip=16&traced=8', 18.6], ['dsask', '?at=ds&skip=19&traced=8', 20.4], ['ds5', '?at=ds&skip=22&traced=8&fit=21-5', 22.8],
     ['ds15', '?at=ds&skip=22&traced=8&fit=21-15', 22.8], ['ds10', '?at=ds&skip=22&traced=8&fit=21-10', 22.9], ['dssheet', '?at=ds&skip=28&traced=8&fit=21-10', 29.8], ['dsbaton', '?at=ds&skip=33&traced=8&fit=21-10', 34], ['next5', '?at=next&job=5', 2.2],
+    ['pm0', '?at=pm&skip=2', 3.8], ['pmask', '?at=pm&skip=11&plan=mat,bar,other,long,-,-', 11.6], ['pmmat', '?at=pm&skip=14&run=14&plan=mat,bar,other,long,long,short', 14.9], ['pmbar', '?at=pm&skip=16&run=14&plan=mat,bar,other,long,long,short', 17.5], ['pmother', '?at=pm&skip=18&run=14&plan=mat,bar,other,long,long,short', 19.1], ['pmpour', '?at=pm&skip=20&run=14&plan=mat,bar,other,long,long,short', 21.1], ['pmlift', '?at=pm&skip=22&run=14&plan=mat,bar,other,long,long,short', 24.15],
+    ['pmng', '?at=pm&skip=18&run=14&plan=mat,long,other,bar,long,short', 18.4], ['pmmold', '?at=pm&skip=24&run=14&plan=mat,bar,other,short,long,long', 25], ['pmok', '?at=pm&skip=27&run=14&plan=mat,bar,other,long,long,short', 28], ['pmbaton', '?at=pm&skip=36&run=14&plan=mat,bar,other,long,long,short', 37.6], ['next6', '?at=next&job=6', 2.2],
   ],
   draft: [['intro', '', 2.5]],
 };

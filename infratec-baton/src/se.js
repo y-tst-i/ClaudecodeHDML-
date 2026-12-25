@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { toon, noOutline } from './toon.js';
+import { AMB, toon, noOutline } from './toon.js';
 import { smooth, clamp01, CROSS, RX0, RX1, RFLOOR, AZ0, AZ1, PAL } from './town.js';
 import { designSheet } from './sheet.js';
 import { boxPoints, boxGeo, makeTruck, stroke } from './box.js';
@@ -32,6 +32,8 @@ export const qStart = (a, i) => (i === 0 ? Q0 : a.ok[i - 1] + REACT);
 const endAt = (a) => (a.ok.length === 3 ? a.ok[2] + REACT : Infinity);
 export const batonAt = (a) => endAt(a) + SHEET + THIN;
 
+// 止まる所：文が変わる手前で、次のタップを待つ
+export const stops = (a) => [Q0, ...a.ok.map((t) => t + REACT), ...(a.ok.length === 3 ? [endAt(a) + SHEET, endAt(a) + SHEET + THIN] : [])];
 // いま出す文字とカード
 export function view(t, a) {
   const n = a.ok.length;
@@ -61,7 +63,7 @@ export function state(t, a) {
 // カメラ：水路の正面から、箱の口が見える高さで。パソコンでは文字の分だけ右に寄せる
 export function camParams(t, a, aspect) {
   const wide = aspect >= 0.8, tv = 0.5735, e = t - endAt(a) - SHEET, k = a.ok.length === 3 ? smooth(0, 2.2, e) : 0;
-  const dist = Math.max(3.9 / (tv * aspect), 7.8) * (1 - 0.1 * k), yaw = 0.1 + Math.sin(t * 0.13) * 0.05, w = dist * tv * aspect;
+  const dist = Math.max(3.9 / (tv * aspect), 7.8) * (1 - 0.1 * k), yaw = 0.1 + Math.sin(AMB.value * 0.13) * 0.05, w = dist * tv * aspect;
   return { yaw, pitch: 0.46 - 0.06 * k, dist, x: (wide ? 1.75 - w * 0.17 : 1.26) + 0.3 * k, y: wide ? 0.35 : 0.2, z: 1.0 + 0.9 * k };
 }
 
@@ -130,7 +132,7 @@ export function createSe(scene) {
       p.g.position.set(x - (1 - come) * 1.8, 0.02 * Math.abs(Math.sin(t * 9 + i)) * (1 - come), z); p.g.rotation.y = ry;
       const lastMiss = Math.max(-1, ...a.miss.map((m) => t - m.t));
       p.head.rotation.z = miss ? 0.42 * smooth(0, 0.35, lastMiss) : 0;                                   // 首をかしげる
-      p.head.rotation.x = okT >= 0 && okT < 1.4 ? 0.4 * Math.sin(okT * 11) ** 2 * (1 - okT / 1.4) : 0.03 * Math.sin(t * 1.3 + i * 2);   // うなずく
+      p.head.rotation.x = okT >= 0 && okT < 1.4 ? 0.4 * Math.sin(okT * 11) ** 2 * (1 - okT / 1.4) : 0.03 * Math.sin(AMB.value * 1.3 + i * 2);   // うなずく
       const ex = i === 2 ? Math.max(0, ...[...a.ok, ...a.miss.map((m) => m.t)].map((s) => (t >= s ? smooth(0, 0.3, t - s) * (1 - smooth(2.2, 2.8, t - s)) : 0))) : talk && !miss && okT < 0 ? 0.5 + 0.2 * Math.sin(t * 3) : 0;
       p.armR.rotation.set(-1.5 * ex, 0, 0.16 + 0.1 * ex); p.armL.rotation.set(-0.5 * ex, 0, -0.16);
     }

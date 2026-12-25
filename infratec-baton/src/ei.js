@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { toon, noOutline } from './toon.js';
+import { AMB, toon, noOutline } from './toon.js';
 import { smooth, clamp01, CROSS, RX0, RX1, RFLOOR, AZ0, AZ1, LOT, PAL } from './town.js';
 import { boxGeo, boxPoints, stroke } from './box.js';
 import { person, label } from './se.js';
@@ -22,6 +22,8 @@ const pullAt = (a) => (a.hear.length === 3 ? a.hear[2].t + REACT : Infinity);
 export const asking = (t, a) => t >= Q0 + 0.8 && a.hear.length < 3;
 export const pulling = (t, a) => a.done === null && t >= pullAt(a) + LOWER;
 
+export const stops = (a) => [HIRE, Q0, ...(a.hear.length === 3 ? [pullAt(a)] : []), ...(a.done === null ? [] : [FILL, FILL + YES, FILL + YES + ORDER].map((x) => a.done + x))];
+
 export function view(t, a) {
   if (t < 0.7) return { key: '-' };
   if (t < HIRE) return { key: 'i0', title: '工事の設計図が、\nできあがった。', sub: '建設コンサルタントがまとめて、町の役所へ届ける。' };
@@ -43,7 +45,7 @@ export function state(t, a) {
 
 // カメラ：こわれた道 → 町を見わたす → 水路の手前から奥を見る → 2人のいる所
 export function camParams(t, a, aspect) {
-  const wide = aspect >= 0.8, tv = 0.5735, W = tv * aspect, sway = Math.sin(t * 0.13) * 0.04, e = a.done === null ? -99 : t - a.done;
+  const wide = aspect >= 0.8, tv = 0.5735, W = tv * aspect, sway = Math.sin(AMB.value * 0.13) * 0.04, e = a.done === null ? -99 : t - a.done;
   const mk = (yaw, pitch, w, min, x, y, z, side) => { const dist = Math.max(w / W, min); return { yaw: yaw + sway, pitch, dist, x: wide ? x - dist * W * side : x, y, z }; };
   const A = mk(0.34, 0.5, 4.6, 8.4, wide ? 2.6 : 2.0, 0.1, 1.0, 0.16), B = mk(0.1, 0.78, 6.9, 11.4, wide ? 2.15 : 1.5, 0, wide ? 1.9 : 1.6, 0.17), C = mk(0.16, 0.66, 4.3, 8.4, 2.35, 0, 1.9, 0.18), D = mk(0.14, 0.5, 4.2, 8.0, wide ? 1.7 : 1.4, 0.2, 1.0, 0.17);
   let p = A; const mix = (q, k) => { p = Object.fromEntries(Object.keys(p).map((n) => [n, THREE.MathUtils.lerp(p[n], q[n], k)])); };
@@ -110,7 +112,7 @@ export function createEi(scene) {
       const come = i ? smooth(Q0 - 2.2, Q0 - 0.2, t) : smooth(HIRE + 0.4, HIRE + 2.4, t), nod = !i && end >= 0 && end < 1.4 ? 0.4 * Math.sin(end * 11) ** 2 * (1 - end / 1.4) : 0;
       q.g.visible = come > 0; q.g.scale.setScalar(big); q.g.position.set(x - (1 - come) * 2.4, 0.02 * Math.abs(Math.sin(t * 9 + i)) * (come < 1 ? 1 : 0), z);
       const talk = !i && v.who === BUILDER, joy = end >= 1.6 && end < 3.6 ? Math.abs(Math.sin((end - 1.6) * 5.2 + i * 0.4)) * (1 - (end - 1.6) / 2) : 0, show = i && p > 0 && end < 0 ? 1.4 : 0;
-      q.head.rotation.x = nod + 0.03 * Math.sin(t * 1.3 + i * 2); q.head.rotation.z = talk && v.key === 'q' ? 0.28 : 0; q.g.position.y += joy * 0.14;
+      q.head.rotation.x = nod + 0.03 * Math.sin(AMB.value * 1.3 + i * 2); q.head.rotation.z = talk && v.key === 'q' ? 0.28 : 0; q.g.position.y += joy * 0.14;
       const ex = talk ? 0.5 + 0.22 * Math.sin(t * 3) : 0; q.armR.rotation.set(-1.5 * ex - show - 2.2 * joy, 0, 0.16 + 0.1 * ex); q.armL.rotation.set(-0.5 * ex - 2.2 * joy, 0, -0.16);
     });
     const named = !(p > 0.4 && end < 0) && end < YES; tb.visible = t > HIRE + 2.4 && named; tb.position.set(builder.g.position.x, 0.87 * big, builder.g.position.z); ty.visible = t > Q0 - 0.2 && named; ty.position.set(you.g.position.x, 0.86 * big, you.g.position.z);

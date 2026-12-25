@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { toon, noOutline } from './toon.js';
+import { AMB, toon, noOutline } from './toon.js';
 import { smooth, clamp01, mulberry32, PAL } from './town.js';
 import { createRoom } from './room.js';
 import { boxGeo, makeTruck } from './box.js';
@@ -26,6 +26,7 @@ const SAY = {
   rebar: ['こわれない。\n鉄筋で、支えた。', '壁の厚さはそのままで、鉄筋を特別に組んだ箱。'],
   thick: ['こわれない。\n厚い壁で、支えた。', '壁を厚くして、鉄筋も足した箱。'],
 };
+export const stops = (a) => [DEEP, THIN, ASK, ...(okAt(a) < Infinity ? [okAt(a) + OKT, okAt(a) + OKT + TWO] : [])];
 export function view(t, a) {
   if (t < 0.7) return { key: '-' };
   if (t < DEEP) return { key: 'i0', who: '総合技術研究所の試験室', title: 'この町の工事より、\nずっと前。', sub: '設計と開発がいる部署。新しい箱を、試している。' };
@@ -45,7 +46,7 @@ export const busy = (t, a) => t < ASK || t < (a.test.at(-1)?.t ?? -9) + RUN || o
 export function camParams(t, a, aspect) {
   const wide = aspect >= 0.8, tv = 0.5735, dist = Math.max(4.9 / (tv * aspect), 10.8), w = dist * tv * aspect, k = smooth(0, 3, t);
   const low = smooth(ASK - 0.8, ASK + 0.4, t) * (1 - smooth(0, 1.2, t - okAt(a)));   // スマホ：操作の箱が出ている間だけ、絵を上へよける
-  return { yaw: 0.16 + Math.sin(t * 0.17) * 0.05, pitch: 0.2 + 0.14 * (1 - k), dist: dist * (1 + 0.25 * (1 - k)), x: wide ? -w * 0.17 : -0.12, y: wide ? 2.05 : 2.3 - 1.0 * low, z: 0 };
+  return { yaw: 0.16 + Math.sin(AMB.value * 0.17) * 0.05, pitch: 0.2 + 0.14 * (1 - k), dist: dist * (1 + 0.25 * (1 - k)), x: wide ? -w * 0.17 : -0.12, y: wide ? 2.05 : 2.3 - 1.0 * low, z: 0 };
 }
 
 export function createDev(paint) {
@@ -132,7 +133,7 @@ export function createDev(paint) {
 
     // ---------- 人 ----------
     const bad = l && l.sev > 0 && grow > 0.5 && tt < 4, joy = e >= 0 && e < 2.2;
-    for (const [i, p] of [you, mate].entries()) { p.head.rotation.z = bad ? 0.35 * (i ? -1 : 1) : 0; p.head.rotation.x = 0.03 * Math.sin(t * 1.4 + i * 2); p.g.position.y = joy ? 0.16 * Math.abs(Math.sin(e * 5.5 + i * 0.5)) * (1 - e / 2.2) : 0; const up = joy ? 1 : 0; p.armL.rotation.set(-2.6 * up, 0, -0.16); p.armR.rotation.set(-2.6 * up - (n && t - cur.t < 0.8 && !i ? 1.4 : 0), 0, 0.16); }
+    for (const [i, p] of [you, mate].entries()) { p.head.rotation.z = bad ? 0.35 * (i ? -1 : 1) : 0; p.head.rotation.x = 0.03 * Math.sin(AMB.value * 1.4 + i * 2); p.g.position.y = joy ? 0.16 * Math.abs(Math.sin(e * 5.5 + i * 0.5)) * (1 - e / 2.2) : 0; const up = joy ? 1 : 0; p.armL.rotation.set(-2.6 * up, 0, -0.16); p.armR.rotation.set(-2.6 * up - (n && t - cur.t < 0.8 && !i ? 1.4 : 0), 0, 0.16); }
   }
   return { scene, update };
 }

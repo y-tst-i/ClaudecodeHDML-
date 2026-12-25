@@ -4,6 +4,7 @@ import * as THREE from 'three';
 // 線（輪郭）は main.js の OutlineEffect が引く。線を引かないものは noOutline() で外す。
 
 export const PSCALE = { value: 400 };   // 点の大きさ：画面の高さ ÷ (2·tan(画角/2))。main.js が合わせる
+export const AMB = { value: 0 };   // 場面の時間が止まっている間も進む時計（main.js が毎フレーム入れる）
 export const noOutline = (m) => { m.userData.outlineParameters = { visible: false }; return m; };
 
 // 影の段：暗い・中間・明るいの3段（アニメの影の塗り分け）
