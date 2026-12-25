@@ -92,11 +92,11 @@ if (part.includes('c')) {
   await page.click('#goJob'); await page.waitForFunction(() => window.__app.state().phase === 'qc' && window.__app.state().t < 3); console.log('品質管理へ進めた');
 }
 if (part.includes('d')) {
-  // 品質管理：とちゅうではなす（こわれない）→ 4つこわす → 出荷する（考え直す）→ 止める
+  // 品質管理：とちゅうではなす（終わらない）→ 4つ試験する → 出荷する（考え直す）→ 止める
   await page.goto(url + '?at=next&job=6'); await until('#cont.on'); await page.click('#goJob'); const out = []; page.on('request', (r) => out.push(r.url()));
   const S = () => page.evaluate(() => window.__app.state()), hold = async (sel) => { await until('#press.on'); const b = await page.locator(sel).boundingBox(); await page.mouse.move(b.x + b.width * 0.8, b.y + b.height * 0.5); await page.mouse.down(); };
-  await hold('#press'); await page.waitForTimeout(250); await page.mouse.up(); await page.waitForTimeout(300); if ((await S()).broke !== 0) throw new Error('はなしたのに、こわれた'); await say('とちゅうではなした');
-  for (let i = 1; i <= 4; i++) { await hold(i % 2 ? '#press' : 'canvas'); await page.waitForFunction((n) => window.__app.state().broke === n, i); await page.mouse.up(); await say(i + '個目がこわれた'); }
+  await hold('#press'); await page.waitForTimeout(250); await page.mouse.up(); await page.waitForTimeout(300); if ((await S()).ends !== 0) throw new Error('はなしたのに、試験が終わった'); await say('とちゅうではなした');
+  for (let i = 1; i <= 4; i++) { await hold(i % 2 ? '#press' : 'canvas'); await page.waitForFunction((n) => window.__app.state().ends === n, i); await page.mouse.up(); await say(i + '個目の試験が終わった'); }
   await until('#cards.on'); await page.locator('#cards .card', { hasText: '出荷する' }).click(); await page.waitForFunction(() => document.querySelector('#sayTitle').textContent.includes('本当に')); await say('出荷する、を選んだ');
   await page.locator('#cards .card', { hasText: '止める' }).click(); await until('#take.on'); await say('最後のバトンが出た'); await page.click('#take'); await until('#cont.on'); await say('町へ行く手前'); await page.click('#goJob');
   // 終わり：最後の1本を入れる → バトンを選ぶ → 選び直す → はじめへ
