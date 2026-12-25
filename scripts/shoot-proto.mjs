@@ -25,6 +25,8 @@ const ALL = {
     ['devrun', '?at=dev&skip=17&test=16-1-1', 17.9], ['devok', '?at=dev&skip=19&test=16-1-1', 19.7], ['devtwo', '?at=dev&skip=26&test=16-1-1', 26.6], ['devbaton', '?at=dev&skip=31&test=16-1-1', 31.6], ['next3', '?at=next&job=3', 2.2],
     ['eiplan', '?at=ei&skip=2', 3.4], ['eihire', '?at=ei&skip=7', 8.4], ['eiq', '?at=ei&skip=11', 12], ['eih1', '?at=ei&skip=12&hear=11', 13], ['eih3', '?at=ei&skip=18&hear=11,14,17', 19], ['eipull', '?at=ei&skip=22&hear=11,14,17', 23.8], ['eimid', '?at=ei&skip=22&hear=11,14,17&pull=0.5', 24],
     ['eifill', '?at=ei&skip=28&hear=11,14,17&done=26', 28.2], ['eiyes', '?at=ei&skip=31&hear=11,14,17&done=26', 32.4], ['eiorder', '?at=ei&skip=36&hear=11,14,17&done=26', 37.4], ['eibaton', '?at=ei&skip=41&hear=11,14,17&done=26', 42], ['next4', '?at=next&job=4', 2.2],
+    ['ds0', '?at=ds&skip=2', 3.6], ['dstrace', '?at=ds&skip=6&trace=0.6', 6.6], ['dsrise', '?at=ds&skip=10&traced=8', 11.4], ['dsrow', '?at=ds&skip=16&traced=8', 18.6], ['dsask', '?at=ds&skip=19&traced=8', 20.4], ['ds5', '?at=ds&skip=22&traced=8&fit=21-5', 22.8],
+    ['ds15', '?at=ds&skip=22&traced=8&fit=21-15', 22.8], ['ds10', '?at=ds&skip=22&traced=8&fit=21-10', 22.9], ['dssheet', '?at=ds&skip=28&traced=8&fit=21-10', 29.8], ['dsbaton', '?at=ds&skip=33&traced=8&fit=21-10', 34], ['next5', '?at=next&job=5', 2.2],
   ],
   draft: [['intro', '', 2.5]],
 };
@@ -49,7 +51,7 @@ await Promise.all(Array.from({ length: +(process.env.PAR ?? 3) }, async () => {
     const page = await browser.newPage({ viewport, deviceScaleFactor: +(process.env.DSF ?? 1) });
     page.on('pageerror', (e) => errors.push(`${vname} ${k}: ${e.message}`));
     page.on('console', (m) => m.type() === 'error' && !m.text().includes('navigator.vibrate') && errors.push(`${vname} ${k}: ${m.text()}`));
-    if (FREEZE) await page.addInitScript(() => { window.__ms = 1000; performance.now = () => window.__ms; });
+    if (FREEZE) await page.addInitScript(() => { window.__hq = true; window.__ms = 1000; performance.now = () => window.__ms; });
     await page.goto(url + q);
     await page.waitForFunction(() => window.__app, null, { timeout: 120000 });
     if (FREEZE) { await page.evaluate((T) => { window.__ms += (T - window.__app.state().t) * 1000; }, T); await page.waitForTimeout(1600); }   // 文字の出方（CSS）が終わるまで

@@ -160,12 +160,12 @@ export function createTown(paint) {
   world.add(bodyL, bodyR, bodyF);
 
   // ---------- 水 ----------
-  const river = new THREE.Mesh(new THREE.PlaneGeometry(RX1 - RX0, 2 * S).rotateX(-Math.PI / 2), water());
+  const river = new THREE.Mesh(new THREE.PlaneGeometry(RX1 - RX0, 2 * S).rotateX(-Math.PI / 2), water({ speed: 0.24 }));   // 速さは一定にする（途中で変えると、模様が一気に走って見える）
   river.position.set((RX0 + RX1) / 2, -0.4, 0); world.add(river);
   const HOLE = new THREE.Vector4(RX0 + 0.05, AZ0 + 0.05, RX1 - 0.05, AZ1 - 0.05), NOHOLE = new THREE.Vector4(0, 0, 0, 0);
-  const pit = new THREE.Mesh(new THREE.PlaneGeometry(RX1 - RX0, AZ1 - AZ0 + 0.4).rotateX(-Math.PI / 2), water({ deep: '#13608f', mid: '#2b93c9', speed: 2.2 }));
+  const pit = new THREE.Mesh(new THREE.PlaneGeometry(RX1 - RX0, AZ1 - AZ0 + 0.4).rotateX(-Math.PI / 2), water({ deep: '#13608f', mid: '#2b93c9', speed: 0.5 }));
   pit.position.set(CROSS.x, -0.55, CROSS.z); pit.visible = false; world.add(pit);
-  const flood = new THREE.Mesh(new THREE.PlaneGeometry(2 * S, 2 * S).rotateX(-Math.PI / 2), water({ speed: 0.3, scale: 0.8 }));
+  const flood = new THREE.Mesh(new THREE.PlaneGeometry(2 * S, 2 * S).rotateX(-Math.PI / 2), water({ speed: 0.16, scale: 0.8 }));
   flood.position.y = 0.025; flood.material.uniforms.uMask.value.set(CROSS.x, CROSS.z, 0, 0); flood.material.uniforms.uHole.value.copy(HOLE); flood.material.uniforms.uFlow.value.set(1, 0); world.add(flood);
   const waters = [river, pit, flood];
 
@@ -237,6 +237,8 @@ export function createTown(paint) {
   const headGlow = cars.map(() => { const g = glow('#fff1c8', 0.9); world.add(g); return g; });
   const beams = [0, 1].map(() => { const s = new THREE.SpotLight('#fff0d0', 0, 6, 0.5, 0.5, 1.4); world.add(s, s.target); return s; });
 
+  const nightLights = [...lamps.map((l) => l.light), ...beams];
+
   // ---------- 湯けむり ----------
   const SPOTS = [[inn.x - 0.6, inn.h, inn.z], [inn.x + 0.7, inn.h, inn.z + 0.2], [5.6, 0.6, -5.2], [-6.6, 0.5, 4.6]];
   const NP = SPOTS.length * 7;
@@ -275,12 +277,12 @@ export function createTown(paint) {
     for (const w of waters) w.material.uniforms.uLight.value.copy(LIGHT).lerp(new THREE.Color(1, 1, 1), fl * 0.6);
     steamMat.uniforms.uLight.value.copy(LIGHT);
     const lampOn = smooth(0.15, 0.6, n) * 0.6 + n * 0.4;
+    for (const l of nightLights) l.visible = !s.dayOnly;   // ずっと昼の場面では、街灯の計算ごと止めて軽くする
     wallMat.emissiveIntensity = 0.25 + 0.9 * lampOn; innMat.emissiveIntensity = 0.4 + 1.1 * lampOn;
     for (const l of lamps) { l.light.intensity = 2.2 * lampOn; l.halo.material.opacity = 0.8 * lampOn; }
     rainMat.color.copy(lerpC('#ffffff', '#cfe0ff', n));
     // 水
     river.material.uniforms.uTime.value = t; flood.material.uniforms.uTime.value = t; pit.material.uniforms.uTime.value = t;
-    river.material.uniforms.uSpeed.value = 0.5 + s.level * 1.4;
     river.position.y = -0.42 + s.level * 0.34;
     flood.material.uniforms.uMask.value.z = s.flood; flood.visible = s.flood > 0.01;
     pit.visible = s.fall >= 0;

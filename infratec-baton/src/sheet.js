@@ -63,3 +63,18 @@ export const orderSheet = () => sheet('注文書', (g) => {
   p.save(); p.translate(980, 240); p.rotate(-0.12); p.strokeStyle = p.fillStyle = '#d8321e'; p.lineWidth = 12; p.beginPath(); p.arc(0, 0, 104, 0, Math.PI * 2); p.stroke();
   p.font = `900 68px ${FONT}`; p.textAlign = 'center'; p.textBaseline = 'middle'; p.fillText('決定', 0, 6); p.restore();
 }, ROWS.flat().join('') + '決定');
+
+// 製品の図面：断面と、3本の並び。最後の1本だけ、つなぎ目の分（5mm×2）短い
+export const productSheet = () => sheet('製品の図面', (g) => {
+  g.strokeStyle = '#26344a'; g.fillStyle = '#d4d1c8'; g.lineWidth = 6; g.fillRect(96, 208, 368, 256); g.strokeRect(96, 208, 368, 256);
+  g.beginPath(); [[176, 248], [384, 248], [424, 288], [424, 384], [384, 424], [176, 424], [136, 384], [136, 288]].forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](...q)); g.closePath(); g.fillStyle = '#fdfcf7'; g.fill(); g.stroke();
+  g.lineWidth = 4; g.beginPath(); g.moveTo(96, 504); g.lineTo(464, 504); g.moveTo(96, 488); g.lineTo(96, 520); g.moveTo(464, 488); g.lineTo(464, 520); g.stroke();
+  g.textAlign = 'center'; [['2,000', 96, 320], ['2,000', 432, 320], ['1,990', 768, 272]].forEach(([n, x, w], i) => {
+    g.fillStyle = '#d4d1c8'; g.lineWidth = 6; g.fillRect(x, 576, w, 128); g.strokeRect(x, 576, w, 128);
+    g.fillStyle = i === 2 ? '#d8321e' : '#26344a'; g.font = `900 52px ${FONT}`; g.fillText(n, x + w / 2, 644);
+  });
+  g.fillStyle = '#26344a'; g.font = `700 32px ${FONT}`; g.fillText('つなぎ目 5', 424, 756); g.fillText('つなぎ目 5', 760, 756); g.textAlign = 'left';
+}, (p) => {
+  p.save(); p.translate(936, 312); p.rotate(-0.12); p.strokeStyle = p.fillStyle = '#d8321e'; p.lineWidth = 12; p.beginPath(); p.arc(0, 0, 104, 0, Math.PI * 2); p.stroke();
+  p.font = `900 68px ${FONT}`; p.textAlign = 'center'; p.textBaseline = 'middle'; p.fillText('確認', 0, 6); p.restore();
+}, '2,0193 つなぎ目 5 確認');

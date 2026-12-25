@@ -55,7 +55,17 @@ if (part.includes('b')) {
   await page.waitForFunction(() => window.__app.state().pull === 1); await say('奥まで引けた');
   await page.waitForSelector('#take.on'); await say('次のバトンが出た'); await page.click('#take');
   await page.waitForSelector('#cont.on'); await say('設計の手前まで来た');
-  await page.click('#goJob'); await page.waitForFunction(() => window.__app.state().phase === 'ei' && window.__app.state().t < 3); console.log('営業をもう一度、ができた');
+  // 設計：四角をなぞる（とちゅうで一度はなす）→ 5mm（はみ出す）→ 15mm（すき間）→ 10mm（ぴったり）
+  await page.click('#goJob'); await page.waitForSelector('#hint.on');
+  const corner = (i) => page.evaluate((i) => { const { cam } = window.__app.gfx, [x, y] = [[-1.15, 1.62], [1.15, 1.62], [1.15, 3.22], [-1.15, 3.22]][i % 4], v = new cam.position.constructor(x, y, 0.06).project(cam); return [(v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y * 0.5) * innerHeight]; }, i);
+  const go = async (from, to) => { for (let i = from; i <= to; i++) await page.mouse.move(...(await corner(i)), { steps: 5 }); };
+  await page.mouse.move(...(await corner(0))); await page.mouse.down(); await go(0, 2); await page.mouse.up();
+  const mid = await page.evaluate(() => window.__app.state().trace); if (!(mid > 0.35 && mid < 0.65)) throw new Error('なぞった量がおかしい: ' + mid); await say('半分なぞって、指をはなした');
+  await page.mouse.down(); await go(2, 4); await page.mouse.up(); await page.waitForFunction(() => window.__app.state().trace === 1); await say('なぞり終えた');
+  for (const [mm, word] of [['5mm', 'はみ出す'], ['15mm', 'すき間'], ['10mm', 'ぴったり']]) { await page.waitForSelector('#fit.on:not(.busy)'); await page.locator('#fit button', { hasText: new RegExp(`^${mm}$`) }).click(); await page.waitForFunction((w) => document.querySelector('#sayTitle').textContent.includes(w), word); await say(mm + '：' + word); }
+  await page.waitForSelector('#take.on'); await say('次のバトンが出た'); await page.click('#take');
+  await page.waitForSelector('#cont.on'); await say('製造管理の手前まで来た');
+  await page.click('#goJob'); await page.waitForFunction(() => window.__app.state().phase === 'ds' && window.__app.state().t < 3); console.log('設計をもう一度、ができた');
   await page.goto(url + '?at=ei&skip=22&hear=11,14,17'); await page.waitForFunction(() => document.querySelector('#hint.on')); for (let i = 0; i < 13; i++) await page.keyboard.press('ArrowUp'); await page.waitForFunction(() => window.__app.state().pull === 1); console.log('キーボードでも引けた');
   await page.goto(url + '?at=dev&skip=14'); await page.waitForSelector('#lab.on:not(.busy)'); await pick('re', 'とても多い'); await test('鉄筋で');
 }

@@ -7,6 +7,7 @@ import { audio } from './audio.js';
 import * as SE from './se.js';
 import * as DEV from './dev.js';
 import * as EI from './ei.js';
+import * as DS from './ds.js';
 import logoUrl from './assets/logo.svg';
 
 // 体験型サイト「バトン」 — はじめ「大雨の夜」
@@ -24,10 +25,13 @@ const outline = new OutlineEffect(renderer, { defaultThickness: 0.006, defaultCo
 $('stage').appendChild(renderer.domElement);
 const paint = await loadPaint(), town = createTown(paint);
 const cam = new THREE.PerspectiveCamera(32, 1, 1, 300);
-const se = SE.createSe(town.scene), dev = DEV.createDev(paint), ei = EI.createEi(town.scene);
+const se = SE.createSe(town.scene), dev = DEV.createDev(paint), ei = EI.createEi(town.scene), ds = DS.createDs();
 
+// 軽くするための上限：描く細かさは画面の1.5倍まで、回数は毎秒30回まで（指で動かしている間だけ60回）。
+// それでも遅い端末では、細かさを少しずつ下げる。文字とボタンはHTMLなので、ぼやけない。
+let quality = 1.5;
 function resize() {
-  const w = innerWidth, h = innerHeight, pr = Math.min(2, devicePixelRatio || 1);
+  const w = innerWidth, h = innerHeight, pr = Math.min(quality, devicePixelRatio || 1);
   renderer.setPixelRatio(pr); renderer.setSize(w, h);
   cam.aspect = w / h; cam.updateProjectionMatrix();
   PSCALE.value = (h * pr) / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2));
@@ -37,17 +41,19 @@ addEventListener('resize', resize); resize();
 
 // ---------- 状態 ----------
 const q = new URLSearchParams(location.search);
-const st = { phase: 'intro', start: performance.now() / 1000, yaw: 0, lastIdx: -1, fired: new Set(), job: 1, leave: 40, ans: { ok: [], miss: [] }, lab: { set: [], test: [] }, site: { hear: [], pull: 0, done: null } };
+const st = { phase: 'intro', start: performance.now() / 1000, yaw: 0, lastIdx: -1, fired: new Set(), job: 1, leave: 40, ans: { ok: [], miss: [] }, lab: { set: [], test: [] }, site: { hear: [], pull: 0, done: null }, plan: null };
+const newPlan = () => ({ s0: null, dir: 0, trace: 0, traced: null, fit: [] }); st.plan = newPlan();
 let drag = null;
 const now = () => performance.now() / 1000;
 const local = () => now() - st.start;
 function go(phase, skip = 0) {
-  document.body.classList.remove('cont', 'relay', 'day'); $('cont').classList.remove('on'); $('cards').classList.remove('on'); $('lab').classList.remove('on'); $('hint').classList.remove('on'); marks.forEach((b) => b.classList.remove('on')); $('take').classList.remove('on'); $('say').classList.remove('on');
+  document.body.classList.remove('cont', 'relay', 'day'); $('cont').classList.remove('on'); $('cards').classList.remove('on'); $('lab').classList.remove('on'); $('fit').classList.remove('on'); $('hint').classList.remove('on'); marks.forEach((b) => b.classList.remove('on')); $('take').classList.remove('on'); $('say').classList.remove('on');
   if (phase === 'storm' || phase === 'intro') setRelay(0);
   if (phase === 'se') { st.ans = { ok: [], miss: [] }; setRelay(1); }
   if (phase === 'dev') { st.lab = { set: [], test: [] }; setRelay(2); }
   if (phase === 'ei') { st.site = { hear: [], pull: 0, done: null }; setRelay(3); marks.forEach((b) => { b.classList.remove('heard'); b.disabled = false; }); }
-  if (phase === 'dev' || phase === 'ei') { $('cut').classList.remove('on'); void $('cut').offsetWidth; $('cut').classList.add('on'); }   // 町と試験室のあいだは、白くとばして移る
+  if (phase === 'ds') { st.plan = newPlan(); setRelay(4); }
+  if (['dev', 'ei', 'ds'].includes(phase)) { $('cut').classList.remove('on'); void $('cut').offsetWidth; $('cut').classList.add('on'); }   // 町と試験室のあいだは、白くとばして移る
   st.phase = phase; st.start = now() - skip; st.lastIdx = -1; st.fired.clear(); document.body.dataset.phase = phase;
 }
 // 上の帯：now 番目の仕事が、いま走っている
@@ -58,9 +64,10 @@ const JOBS = {
   1: { kicker: '1 / 6　技術営業', title: '建設コンサルタントと<br>役所に、直し方を<br>提案する。', body: '建設コンサルタントは、道路や川の設計をする会社です。ここからは、あなたが技術営業です。', btn: '提案しに行く', to: 'se' },
   2: { kicker: '2 / 6　開発', title: '道のすぐ下に<br>置ける箱を、<br>考える。', body: '時間を、ずっと前へさかのぼります。ここからは、あなたが開発です。', btn: '試験室へ行く', to: 'dev' },
   3: { kicker: '3 / 6　営業', title: '工事を受け持つ<br>建設会社へ、<br>提案する。', body: '試験室から、今の町へ戻ります。ここからは、あなたが営業です。', btn: '今の町へ戻る', to: 'ei' },
-  4: { kicker: '4 / 6　設計', title: 'この現場に合う<br>箱の図面を、<br>引く。', body: 'この先の場面は、これから作ります。', btn: '営業をもう一度', to: 'ei' },
+  4: { kicker: '4 / 6　設計', title: 'この現場に合う<br>箱の図面を、<br>引く。', body: '注文書が、総合技術研究所に届きました。ここからは、あなたが設計です。', btn: '図面を引く', to: 'ds' },
+  5: { kicker: '5 / 6　製造管理', title: '工場の計画を、<br>立てる。', body: 'この先の場面は、これから作ります。', btn: '設計をもう一度', to: 'ds' },
 };
-const FROM = { 1: 'storm', 2: 'se', 3: 'dev', 4: 'ei' };   // その仕事のバトンを、どの場面で受けとったか
+const FROM = { 1: 'storm', 2: 'se', 3: 'dev', 4: 'ei', 5: 'ds' };   // その仕事のバトンを、どの場面で受けとったか
 function receive(job, skip = 0) {
   st.job = job; const j = JOBS[job];
   $('contKicker').textContent = j.kicker; $('contTitle').innerHTML = j.title; $('contBody').textContent = j.body; $('goJob').textContent = j.btn;
@@ -121,6 +128,7 @@ function camera(t, phase) {
     p = Object.fromEntries(Object.keys(a).map((n) => [n, THREE.MathUtils.lerp(a[n], b[n], k)]));
   } else if (phase === 'dev') p = DEV.camParams(t, st.lab, cam.aspect);
   else if (phase === 'ei') p = EI.camParams(t, st.site, cam.aspect);
+  else if (phase === 'ds') p = DS.camParams(t, st.plan, cam.aspect);
   else p = townCam(t, phase);
   const { pitch, dist } = p, yaw = p.yaw + st.yaw;
   TGT.set(p.x, p.y, p.z);
@@ -173,6 +181,11 @@ function placeMark(b, at) {   // 立体の場所を画面の場所に直す。�
 function pull(v) { if (!EI.pulling(local(), st.site)) return; st.site.pull = clamp01(v); if (st.site.pull >= 0.97) { st.site.pull = 1; st.site.done = local(); drag = null; audio.baton(); } }
 addEventListener('keydown', (e) => { if (e.key === 'ArrowUp' && st.phase === 'ei') pull(st.site.pull + 0.08); });
 
+// 設計：図面の線をなぞる（指の場所を、板の上の場所に直す）。3本目の長さを決める
+function traceAt(e) { V.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2, 0.5).unproject(cam).sub(cam.position); DS.trace(st.plan, V.multiplyScalar(-cam.position.z / V.z).add(cam.position), local()); if (st.plan.traced !== null) { drag = null; audio.baton(); } }
+for (const mm of DS.CUTS) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = `${mm}mm`; b.onclick = () => { const t = local(); if (st.phase !== 'ds' || !DS.fitting(t, st.plan)) return; st.plan.fit.push({ mm, t }); audio.tick(); }; document.querySelector('#fit .seg').append(b); }
+addEventListener('keydown', (e) => { const p = st.plan; if (e.key === 'ArrowRight' && st.phase === 'ds' && DS.tracing(local(), p)) { p.s0 ??= 0; p.dir ||= 1; p.trace = Math.min(1, p.trace + 0.08); if (p.trace === 1) { p.traced = local(); audio.baton(); } } });
+
 // ---------- ボタン ----------
 function start(withSound) {
   if (withSound) audio.start(); else audio.mute(true);
@@ -185,7 +198,7 @@ $('sound').onclick = () => {
   if (!audio.on) { audio.start(); audio.mute(false); $('sound').textContent = '音：あり'; } else { audio.mute(true); $('sound').textContent = '音：なし'; }
 };
 $('take').onclick = () => { audio.baton(); st.leave = local();   // 押した瞬間の絵のまま、つぎへ渡す
-  receive({ se: 2, dev: 3, ei: 4 }[st.phase] ?? 1); };
+  receive({ se: 2, dev: 3, ei: 4, ds: 5 }[st.phase] ?? 1); };
 $('goJob').onclick = () => { audio.tick(); go(JOBS[st.job].to); };
 [...document.querySelectorAll('#cards .card')].forEach((b, i) => { b.onclick = () => answer(i); });
 $('again').onclick = () => { go('storm'); };
@@ -193,29 +206,37 @@ $('again').onclick = () => { go('storm'); };
 // ドラッグで町を少しまわせる
 renderer.domElement.addEventListener('pointerdown', (e) => {
   drag = { x: e.clientX, yaw: st.yaw };
+  if (st.phase === 'ds' && DS.tracing(local(), st.plan)) { drag = { trace: true }; traceAt(e); }
   if (st.phase === 'ei' && EI.pulling(local(), st.site)) {   // 箱の道を画面にうつし、その向きに動いた分だけ箱を動かす
     const [a, b] = EI.TRACK.map((p) => { V.copy(p).project(cam); return [V.x * innerWidth / 2, -V.y * innerHeight / 2]; }), d = [b[0] - a[0], b[1] - a[1]];
     drag = { box: true, x: e.clientX, y: e.clientY, d, n: d[0] ** 2 + d[1] ** 2, from: st.site.pull };
   }
 });
-addEventListener('pointermove', (e) => { if (drag?.box) pull(drag.from + ((e.clientX - drag.x) * drag.d[0] + (e.clientY - drag.y) * drag.d[1]) / drag.n); else if (drag) st.yaw = THREE.MathUtils.clamp(drag.yaw + (e.clientX - drag.x) * 0.004, -0.9, 0.9); });
+addEventListener('pointermove', (e) => { if (drag?.trace) traceAt(e); else if (drag?.box) pull(drag.from + ((e.clientX - drag.x) * drag.d[0] + (e.clientY - drag.y) * drag.d[1]) / drag.n); else if (drag) st.yaw = THREE.MathUtils.clamp(drag.yaw + (e.clientX - drag.x) * 0.004, -0.9, 0.9); });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { drag = null; });
 
 // ---------- 毎フレーム ----------
 const BQ = new THREE.Quaternion(), BQ2 = new THREE.Quaternion(), E = new THREE.Euler();
 // バトンの浮く所：場面ごとの位置と大きさ（big：浮いている時、end：手前へ飛んできた時）
-const HOVER = { storm: { at: [CROSS.x, 2.2, CROSS.z], big: 2.4, end: 0.96, sway: 0.15 }, se: { at: [CROSS.x, 0.95, CROSS.z], big: 1.15, end: 0.92, sway: 0.06 }, dev: { at: DEV.BATON.toArray(), big: 1.5, end: 0.9, sway: 0.06 }, ei: { at: [CROSS.x, 1.0, CROSS.z], big: 1.15, end: 0.92, sway: 0.06 } };
+const HOVER = { storm: { at: [CROSS.x, 2.2, CROSS.z], big: 2.4, end: 0.96, sway: 0.15 }, se: { at: [CROSS.x, 0.95, CROSS.z], big: 1.15, end: 0.92, sway: 0.06 }, dev: { at: DEV.BATON.toArray(), big: 1.5, end: 0.9, sway: 0.06 }, ei: { at: [CROSS.x, 1.0, CROSS.z], big: 1.15, end: 0.92, sway: 0.06 }, ds: { at: DS.BATON.toArray(), big: 1.5, end: 0.9, sway: 0.06 } };
 function hoverBaton(s, t, from) {
   const h = HOVER[from]; s.batonPos = new THREE.Vector3(...h.at); s.batonPos.y += Math.sin(t * 1.6) * h.sway; s.batonScale = h.big;
   s.batonQuat = cam.quaternion.clone().multiply(BQ.setFromEuler(E.set(t * 1.2, 0, 0.22 + Math.sin(t * 0.9) * 0.08)));
 }
 // 場面の状態と絵（受けとったあとの画面でも、押した瞬間の時刻で同じ絵を描く）
-const stateOf = { storm: () => stormState(30), se: (t) => SE.state(t, st.ans), dev: (t) => DEV.state(t, st.lab), ei: (t) => EI.state(t, st.site) };
+const stateOf = { storm: () => stormState(30), se: (t) => SE.state(t, st.ans), dev: (t) => DEV.state(t, st.lab), ei: (t) => EI.state(t, st.site), ds: (t) => DS.state(t, st.plan) };
 function draw(scene, t, clock, s) {
   if (scene === 'dev') { dev.update(t, st.lab, s); outline.render(dev.scene, cam); return; }
+  if (scene === 'ds') { ds.update(t, st.plan, s, cam); outline.render(ds.scene, cam); return; }
   se.update(scene === 'se', t, st.ans, cam); ei.update(scene === 'ei', t, st.site, cam); town.update(clock, s); outline.render(town.scene, cam);
 }
-function frame() {
+let drawn = 0, slow = 0;
+function frame(at) {
+  requestAnimationFrame(frame);
+  const gap = at - drawn, busy = drag || (st.phase === 'next' && local() < 1.6);
+  if (gap < (busy ? 12 : 29)) return;
+  drawn = at;
+  if (gap < 1000 && !window.__hq) { slow = gap > 48 ? slow + 1 : Math.max(0, slow - 0.5); if (slow > 20 && quality > 0.75) { quality -= 0.25; slow = 0; resize(); } }   // 毎秒20回を下回りつづけたら
   const clock = now(), t = local();
   let s = INTRO, flash = 0;
   if (st.phase === 'storm') {
@@ -288,18 +309,32 @@ function frame() {
     $('take').classList.toggle('on', !!v.take); $('take').textContent = '次のバトンを受けとる';
     document.body.classList.add('relay', 'day');
   }
+  if (st.phase === 'ds') {
+    camera(t, 'ds'); s = DS.state(t, st.plan); hoverBaton(s, t, 'ds');
+    const v = DS.view(t, st.plan);
+    if (v.key !== st.lastIdx) {
+      st.lastIdx = v.key;
+      if (v.title) show(v.title, v.sub, '', v.who); else $('say').classList.remove('on');
+      if (v.good || v.key === 'e1') audio.ding(); if (v.bad || v.key === 'l') audio.hmm();
+    }
+    $('hint').textContent = v.hint || $('hint').textContent; $('hint').classList.toggle('on', !!v.hint); renderer.domElement.style.cursor = v.hint ? 'crosshair' : '';
+    $('fit').classList.toggle('on', !!v.panel); $('fit').classList.toggle('busy', !!v.busy);
+    document.querySelectorAll('#fit button').forEach((b, i) => b.setAttribute('aria-pressed', DS.CUTS[i] === st.plan.fit.at(-1)?.mm));
+    $('take').classList.toggle('on', !!v.take); $('take').textContent = '次のバトンを受けとる';
+    document.body.classList.add('relay', 'day');
+  }
   audio.set(s);
   draw(st.phase === 'next' ? FROM[st.job] : st.phase, st.phase === 'next' ? st.leave : t, clock, s);
-  requestAnimationFrame(frame);
 }
 
 // ---------- 撮影・確認用（?at=storm&skip=9 など） ----------
 const at = q.get('at');
 if (at === 'storm') go('storm', +(q.get('skip') ?? 0));
-else if (at === 'next') { if (q.get('job') === '2') st.ans.ok = [6, 12, 18]; if (q.get('job') === '4') st.site = { hear: [0, 1, 2].map((i) => ({ i, t: 11 + i * 3 })), pull: 1, done: 26 }; if (q.get('job') === '3') { st.lab = { set: [{ t: 15, th: 1, re: 1 }], test: [{ t: 16, th: 1, re: 1 }] }; } receive(+(q.get('job') ?? 1), +(q.get('skip') ?? 0)); }
+else if (at === 'next') { if (q.get('job') === '2') st.ans.ok = [6, 12, 18]; if (q.get('job') === '4') st.site = { hear: [0, 1, 2].map((i) => ({ i, t: 11 + i * 3 })), pull: 1, done: 26 }; if (q.get('job') === '5') st.plan = { s0: 0, dir: 1, trace: 1, traced: 8, fit: [{ mm: 10, t: 21 }] }; if (q.get('job') === '3') { st.lab = { set: [{ t: 15, th: 1, re: 1 }], test: [{ t: 16, th: 1, re: 1 }] }; } receive(+(q.get('job') ?? 1), +(q.get('skip') ?? 0)); }
 else if (at === 'se') { go('se', +(q.get('skip') ?? 0)); const n = (k) => (q.get(k) ?? '').split(',').filter(Boolean).map(Number); st.ans = { ok: n('ok'), miss: n('miss').map((t, i) => ({ q: n('ok').filter((x) => x < t).length, t })) }; }   // ok=6,12（伝わった時刻） miss=5（伝わらなかった時刻）
 else if (at === 'dev') { go('dev', +(q.get('skip') ?? 0)); for (const x of (q.get('test') ?? '').split(',').filter(Boolean)) { const [t, th, re] = x.split('-').map(Number); st.lab.set.push({ t: t - 1, th, re }); st.lab.test.push({ t, th, re }); } drawLab(); }   // test=16-1-0,21-1-1（時刻-壁-鉄筋）
 else if (at === 'ei') { go('ei', +(q.get('skip') ?? 0)); const h = (q.get('hear') ?? '').split(',').filter(Boolean).map(Number); st.site = { hear: h.map((t, i) => ({ i, t })), pull: +(q.get('pull') ?? 0), done: q.has('done') ? +q.get('done') : null }; if (st.site.done !== null) st.site.pull = 1; h.forEach((_, i) => { marks[i].classList.add('heard'); marks[i].disabled = true; }); }   // hear=11,14,17（聞いた時刻） pull=0.5 done=26
+else if (at === 'ds') { go('ds', +(q.get('skip') ?? 0)); st.plan = { s0: 0.05, dir: 1, trace: +(q.get('trace') ?? 0), traced: q.has('traced') ? +q.get('traced') : null, fit: (q.get('fit') ?? '').split(',').filter(Boolean).map((x) => { const [t, mm] = x.split('-').map(Number); return { t, mm }; }) }; if (st.plan.traced !== null) st.plan.trace = 1; else if (!st.plan.trace) st.plan = newPlan(); }   // trace=0.6 traced=8 fit=21-5,24-10（時刻-短くした長さ）
 else go('intro');
-window.__app = { state: () => ({ phase: st.phase, t: local(), pull: st.site.pull }), info: renderer.info };
+window.__app = { state: () => ({ phase: st.phase, t: local(), pull: st.site.pull, trace: st.plan.trace }), info: renderer.info, gfx: { renderer, outline, cam, town, dev, ds } };
 requestAnimationFrame(frame);

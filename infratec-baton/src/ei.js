@@ -38,7 +38,7 @@ export function view(t, a) {
 
 export function state(t, a) {
   const e = a.done === null ? -99 : t - a.done - FILL - YES - ORDER;
-  return { night: 1, day: 1, flash: 0, rain: 0, level: 0, crack: 1, fall: 60, flood: 0, stopCars: true, carBack: 2.4, pad: 0.05, baton: smooth(-0.2, 1.2, e), batonTint: 3 };
+  return { night: 1, day: 1, dayOnly: true, flash: 0, rain: 0, level: 0, crack: 1, fall: 60, flood: 0, stopCars: true, carBack: 2.4, pad: 0.05, baton: smooth(-0.2, 1.2, e), batonTint: 3 };
 }
 
 // カメラ：こわれた道 → 町を見わたす → 水路の手前から奥を見る → 2人のいる所
