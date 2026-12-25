@@ -134,6 +134,7 @@ body.day #relay::before { background: linear-gradient(rgba(255,255,255,0.9) 70%,
 body.day #relay i { background: rgba(0,0,0,0.14); }
 body.day #relay span { color: rgba(0,0,0,0.5); }
 body.day #relay li.now span { color: #000; }
+body.review #relay li:nth-child(-n+5) { pointer-events: auto; cursor: pointer; }
 body.relay #say { top: 136px; }
 
 @media (max-width: 720px) {

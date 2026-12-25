@@ -41,7 +41,7 @@ function resize() {
 addEventListener('resize', resize); resize();
 
 // ---------- 状態 ----------
-const q = new URLSearchParams(location.search);
+const q = new URLSearchParams(location.search || window.__review || '');   // window.__review：確認用の版（scripts/review-baton.mjs）が入れる、始める場面
 const st = { phase: 'intro', t: 0, clock: performance.now() / 1000, passed: 0, wait: false, yaw: 0, lastIdx: -1, fired: new Set(), job: 1, leave: 40, ans: { ok: [], miss: [] }, lab: { set: [], test: [] }, site: { hear: [], pull: 0, done: null }, plan: null };
 const newPlan = () => ({ s0: null, dir: 0, trace: 0, traced: null, fit: [] }); st.plan = newPlan(); st.week = { plan: PM.emptyPlan(), run: [] };
 let drag = null, tap = null;
@@ -383,5 +383,7 @@ else if (at === 'ei') { go('ei', +(q.get('skip') ?? 0)); const h = (q.get('hear'
 else if (at === 'ds') { go('ds', +(q.get('skip') ?? 0)); st.plan = { s0: 0.05, dir: 1, trace: +(q.get('trace') ?? 0), traced: q.has('traced') ? +q.get('traced') : null, fit: (q.get('fit') ?? '').split(',').filter(Boolean).map((x) => { const [t, mm] = x.split('-').map(Number); return { t, mm }; }) }; if (st.plan.traced !== null) st.plan.trace = 1; else if (!st.plan.trace) st.plan = newPlan(); }   // trace=0.6 traced=8 fit=21-5,24-10（時刻-短くした長さ）
 else if (at === 'pm') { go('pm', +(q.get('skip') ?? 0)); const p = (q.get('plan') ?? '').split(',').filter(Boolean).map((x) => (x === '-' ? null : x)); if (p.length) st.week.plan = p; if (q.has('run')) st.week.run = [{ t: +q.get('run'), plan: [...p] }]; drawWeek(); }   // plan=mat,bar,other,long,long,short（空きは -） run=14
 else go('intro');
+// 確認用の版だけ：上の帯の仕事名を押すと、その場面へ飛ぶ
+if (window.__review) { document.body.classList.add('review'); ['se', 'dev', 'ei', 'ds', 'pm'].forEach((p, i) => { document.querySelectorAll('#relay li')[i].onclick = () => go(p); }); }
 window.__app = { state: () => ({ phase: st.phase, t: local(), pull: st.site.pull, trace: st.plan.trace, wait: st.wait }), info: renderer.info, gfx: { renderer, outline, cam, town, dev, ds, pm } };
 requestAnimationFrame(frame);
