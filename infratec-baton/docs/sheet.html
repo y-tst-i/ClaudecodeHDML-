@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>体験型サイト「バトン」設計シート（案）— インフラテック株式会社 採用</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #000; --sub: rgba(0,0,0,0.62); --line: rgba(0,0,0,0.14); --y: #EFD934; --g: #B1CC37; --c: #32B3DC; --o: #E99E30; --r: #E3764D; --blue: #0058A4; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #fff; color: var(--ink); font-family: "Noto Sans JP", sans-serif; letter-spacing: 0; line-break: strict; word-break: auto-phrase; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 64px 48px 96px; position: relative; }
+  .deco { position: absolute; pointer-events: none; z-index: 0; }
+  section, header { position: relative; z-index: 1; }
+  .kicker { font: 700 12px/16px "Noto Sans JP"; color: var(--sub); }
+  h1 { font: 900 88px/1 "Noto Sans JP"; margin-top: 24px; }
+  .lead { font: 700 24px/40px "Noto Sans JP"; margin-top: 24px; }
+  .lead span { background: #fff; }
+  h2 { font: 900 32px/40px "Noto Sans JP"; margin: 96px 0 8px; display: flex; align-items: baseline; gap: 16px; }
+  h2 small { font: 700 12px/16px "Noto Sans JP"; color: var(--sub); }
+  .note { font: 500 12px/16px "Noto Sans JP"; color: var(--sub); margin-top: 8px; }
+  p.body { font: 500 15px/28px "Noto Sans JP"; margin-top: 16px; max-width: 760px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 24px; }
+  .card { border-top: 2px solid var(--ink); padding-top: 16px; background: #fff; }
+  .card b { display: block; font: 900 20px/32px "Noto Sans JP"; }
+  .card p { font: 500 14px/24px "Noto Sans JP"; color: var(--sub); margin-top: 8px; }
+
+  /* 流れ */
+  .flow { margin-top: 32px; border-top: 2px solid var(--ink); }
+  .step { display: grid; grid-template-columns: 64px 176px 1fr 1fr 160px; gap: 24px; padding: 24px 0; border-bottom: 1px solid var(--line); align-items: start; background: #fff; }
+  .step .no { font: 900 40px/1 "Noto Sans JP"; }
+  .step .job { font: 900 20px/28px "Noto Sans JP"; }
+  .step .job i { display: block; font: 700 12px/16px "Noto Sans JP"; font-style: normal; color: var(--sub); margin-top: 4px; }
+  .step .do, .step .get { font: 500 14px/24px "Noto Sans JP"; }
+  .step .label { display: block; font: 700 12px/16px "Noto Sans JP"; color: var(--sub); margin-bottom: 4px; }
+  .step .touch { font: 700 13px/1 "Noto Sans JP"; display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border: 1px solid var(--ink); justify-self: start; }
+  .step.edge .no { font-size: 20px; line-height: 40px; }
+  .chip { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; }
+
+  /* 見た目 */
+  .look { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; margin-top: 24px; align-items: start; }
+  .sw { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 16px; }
+  .sw div { height: 64px; padding: 8px; font: 700 11px/14px "Noto Sans JP"; display: flex; align-items: flex-end; }
+  ul.rules { list-style: none; margin-top: 24px; border-top: 1px solid var(--line); }
+  ul.rules li { font: 500 14px/24px "Noto Sans JP"; padding: 12px 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 120px 1fr; gap: 16px; background: #fff; }
+  ul.rules li b { font-weight: 700; }
+  .ref img { width: 100%; display: block; border: 1px solid var(--line); }
+
+  /* 画面の見本 */
+  .phones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 32px; }
+  .phone { aspect-ratio: 390 / 780; border: 1px solid var(--ink); position: relative; overflow: hidden; background: #fff; }
+  .phone svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .cap { margin-top: 12px; font: 700 14px/24px "Noto Sans JP"; }
+  .cap span { display: block; font: 500 13px/20px "Noto Sans JP"; color: var(--sub); }
+
+  .qa { margin-top: 24px; border-top: 2px solid var(--ink); counter-reset: q; }
+  .qa li { list-style: none; display: grid; grid-template-columns: 48px 200px 1fr; gap: 24px; padding: 20px 0; border-bottom: 1px solid var(--line); font: 500 14px/24px "Noto Sans JP"; background: #fff; }
+  .qa li::before { counter-increment: q; content: counter(q, decimal-leading-zero); font: 900 20px/24px "Noto Sans JP"; }
+  .qa b { font-weight: 700; }
+  .qa .mine { color: var(--sub); }
+  footer { margin-top: 96px; font: 500 12px/20px "Noto Sans JP"; color: var(--sub); border-top: 1px solid var(--line); padding-top: 16px; }
+  @media (max-width: 900px) { .grid3, .look, .phones { grid-template-columns: 1fr; } .step { grid-template-columns: 48px 1fr; } .step .do, .step .get, .step .touch { grid-column: 2; } .qa li { grid-template-columns: 40px 1fr; } .qa .mine { grid-column: 2; } h1 { font-size: 56px; } .wrap { padding: 40px 24px 64px; } }
+</style>
+</head>
+<body>
+<!-- ざらついたグラデーション（採用サイトの質感）。粒で溶ける -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" seed="7" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3 2.05" result="a"/>
+      <feComposite in="SourceGraphic" in2="a" operator="in"/>
+    </filter>
+    <linearGradient id="gY" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EFD934"/><stop offset="0.6" stop-color="#B1CC37"/><stop offset="1" stop-color="#B1CC37" stop-opacity="0.2"/></linearGradient>
+    <linearGradient id="gC" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#32B3DC"/><stop offset="1" stop-color="#B1CC37" stop-opacity="0.3"/></linearGradient>
+    <linearGradient id="gO" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E3764D"/><stop offset="0.7" stop-color="#E99E30"/><stop offset="1" stop-color="#EFD934" stop-opacity="0.3"/></linearGradient>
+    <linearGradient id="gP" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#F2A7B8"/><stop offset="1" stop-color="#EFD934" stop-opacity="0.4"/></linearGradient>
+    <linearGradient id="gGrey" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2f2f0"/><stop offset="1" stop-color="#9a9a96"/></linearGradient>
+    <linearGradient id="gWater" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#32B3DC"/><stop offset="1" stop-color="#32B3DC" stop-opacity="0.15"/></linearGradient>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <svg class="deco" style="right:-40px;top:0;width:620px;height:520px" viewBox="0 0 620 520">
+    <g filter="url(#grain)">
+      <path d="M40 520 C 120 200, 420 60, 640 90" stroke="url(#gY)" stroke-width="70" fill="none"/>
+      <path d="M150 520 C 230 300, 430 200, 640 210" stroke="url(#gC)" stroke-width="46" fill="none"/>
+      <circle cx="470" cy="330" r="70" fill="url(#gO)"/>
+      <rect x="330" y="40" width="90" height="120" fill="url(#gP)"/>
+    </g>
+  </svg>
+
+  <header>
+    <p class="kicker">インフラテック株式会社　採用　／　体験型サイト　設計シート（案）　2026年12月25日</p>
+    <h1>バトン</h1>
+    <p class="lead"><span>大雨で水路がこわれた町を、<br>6つの仕事のリレーで、元に戻す。</span></p>
+    <p class="body">最終面接の前に学生へ送る、スマホで5分ほどの体験型サイトです。学生は町を元に戻す1件の仕事を、技術営業から営業まで順にバトンを受けとりながら進めます。最後に「どのバトンを持ちたいか」を選んでもらい、面談や面接で話す材料にします。</p>
+  </header>
+
+  <section>
+    <h2>見終わったときの気持ち<small>ねらい</small></h2>
+    <div class="grid3">
+      <div class="card"><b>おもしろい</b><p>場面ごとに触り方が変わる。説明する、線を引く、混ぜる、並べる、押しつぶす、据える。ゲームのように最後まで進みたくなる。</p></div>
+      <div class="card"><b>役に立つ仕事だと分かる</b><p>こわれた町に水と道が戻る瞬間を、自分の手で起こす。目に見えない場所で暮らしを支える仕事だと、体で分かる。</p></div>
+      <div class="card"><b>話したいことができる</b><p>6つの仕事がどうつながるかが分かったうえで、自分が持ちたいバトンを選ぶ。選んだ理由が、そのまま面談や面接の話になる。</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>流れ<small>6場面＋はじめと終わり</small></h2>
+    <div class="flow">
+      <div class="step edge"><div class="no">はじめ</div><div class="job">大雨の夜<i>依頼が来る</i></div><div class="do"><span class="label">学生がすること</span>大雨で、町の水路と道がこわれる。「早く元に戻してほしい」という依頼が届く。</div><div class="get"><span class="label">伝わること</span>この会社の仕事は、だれかの暮らしを元に戻すことから始まる。</div><div class="touch">見る</div></div>
+      <div class="step"><div class="no">1</div><div class="job"><span class="chip" style="background:var(--c)"></span>技術営業<i>役所の人に提案する</i></div><div class="do"><span class="label">学生がすること</span>役所の担当者に、工場でつくる製品なら早く直せると説明する。言葉のカードを選んで、相手が分かる説明を組み立てる。うまく伝わると、設計図に製品が入る。</div><div class="get"><span class="label">伝わること</span>難しい話を、相手に分かる言葉にする仕事。製品が使われる前に、まず図面に入れてもらう。</div><div class="touch">選ぶ</div></div>
+      <div class="step"><div class="no">2</div><div class="job"><span class="chip" style="background:var(--g)"></span>設計<i>図面を引く</i></div><div class="do"><span class="label">学生がすること</span>こわれた場所に合う、箱の形の製品（ボックスカルバート）の図面を引く。指でなぞった線が、そのまま立体の製品になる。</div><div class="get"><span class="label">伝わること</span>図面の線1本が、本物の製品とまちになる。細かいところまで確かめる仕事。</div><div class="touch">なぞる</div></div>
+      <div class="step"><div class="no">3</div><div class="job"><span class="chip" style="background:var(--y)"></span>開発<i>新しい材料を試す</i></div><div class="do"><span class="label">学生がすること</span>この町の水は酸が強い温泉水。ふつうのコンクリートでは傷んでしまう。セメントを使わないコンクリート（ゼロセメント）の配合を試す。割れたり、固まらなかったりしながら、答えにたどり着く。</div><div class="get"><span class="label">伝わること</span>前例がなければ、つくればいい。失敗を重ねて前に進む仕事。実際の開発の話が土台。</div><div class="touch">混ぜる</div></div>
+      <div class="step"><div class="no">4</div><div class="job"><span class="chip" style="background:var(--o)"></span>製造管理<i>製造計画を立てる</i></div><div class="do"><span class="label">学生がすること</span>必要な数と納期を見て、型をいつ何回使うかを並べ、材料を発注する。計画が決まると、工場の人がつくり始める。</div><div class="get"><span class="label">伝わること</span>工場を動かすのは計画。営業と数をすり合わせ、間に合わせる仕事。</div><div class="touch">並べる</div></div>
+      <div class="step"><div class="no">5</div><div class="job"><span class="chip" style="background:var(--r)"></span>品質管理<i>毎日、確かめる</i></div><div class="do"><span class="label">学生がすること</span>製品と同じコンクリートで、毎日テストピース（筒形の見本）をつくる。試験機を長押しして押しつぶし、針が基準を越えたら合格。合格した日の製品だけを出荷に回す。</div><div class="get"><span class="label">伝わること</span>毎日必ず確かめているから、何十年も安心して使える。</div><div class="touch">長押し</div></div>
+      <div class="step"><div class="no">6</div><div class="job"><span class="chip" style="background:var(--blue)"></span>営業<i>届けて、据える</i></div><div class="do"><span class="label">学生がすること</span>製品を現場に届け、クレーンで1つずつ据える。最後の1つがはまると、水が流れ、道が通る。</div><div class="get"><span class="label">伝わること</span>お客様とのやりとりから届けるまで、最後をつなぐ仕事。</div><div class="touch">据える</div></div>
+      <div class="step edge"><div class="no">終わり</div><div class="job">町が戻る<i>どのバトンを持ちたい？</i></div><div class="do"><span class="label">学生がすること</span>町に水と人が戻る。6つのバトンがつながって1件の仕事になったことを見せ、自分が持ちたいバトンを1つ選ぶ。</div><div class="get"><span class="label">伝わること</span>どの仕事も、まちの一部になるまでのリレーの1区間。選んだ理由を面談で聞かせてほしい。</div><div class="touch">選ぶ</div></div>
+    </div>
+    <p class="note">※ 町と大雨と温泉水の話は架空の物語です。サイトにもそう書きます。製品と仕事の中身は、採用サイトとこれまでの話にもとづきます。</p>
+  </section>
+
+  <section>
+    <h2>見た目<small>今の採用サイトにそろえる</small></h2>
+    <div class="look">
+      <div>
+        <div class="sw">
+          <div style="background:#fff;border:1px solid var(--line)">白　地</div>
+          <div style="background:#000;color:#fff">黒　字</div>
+          <div style="background:var(--y)">黄 #EFD934</div>
+          <div style="background:var(--g)">黄緑 #B1CC37</div>
+          <div style="background:var(--c)">水色 #32B3DC</div>
+          <div style="background:var(--o)">橙 #E99E30</div>
+          <div style="background:var(--r)">朱 #E3764D</div>
+          <div style="background:var(--blue);color:#fff">青 #0058A4<br>ロゴの所だけ</div>
+        </div>
+        <ul class="rules">
+          <li><b>地と字</b>白い地に黒い字。字は Noto Sans JP（採用サイトと同じ）。</li>
+          <li><b>明るい色</b>ざらついたグラデーションの帯・筒・玉で大きく流す。1つの場面で主役の色は1つか2つ。場面ごとに色を変えて、バトンが渡る感じを出す。</li>
+          <li><b>製品とまち</b>白とグレーの立体ですっきり描き、ざらつきで陰をつける。採用サイトの形と同じ質感。</li>
+          <li><b>人</b>白黒。社員の写真を使えるなら、各場面に「この仕事の人」として小さく出す（要相談）。</li>
+          <li><b>ロゴ</b>最後の画面だけに、公式の画像をそのまま小さく置く。描き直さない。</li>
+          <li><b>ボタン</b>黒い四角、高さ32px、角丸なし。採用サイトの ENTRY ボタンと同じ。</li>
+        </ul>
+      </div>
+      <div class="ref">
+        <img src="ref-recruit-top.png" alt="今の採用サイトのトップ（参考）">
+        <p class="note">今の採用サイト（recruit.infratec.co.jp）のトップ。この白・黒・ざらついた明るい形の世界を、そのまま体験の中に広げる。</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>画面の見本<small>スマホ・主な3場面</small></h2>
+    <div class="phones">
+      <!-- はじめ -->
+      <div>
+        <div class="phone"><svg viewBox="0 0 390 780">
+          <text x="24" y="40" font-family="Noto Sans JP" font-weight="700" font-size="11">インフラテック　最終面接の前に</text>
+          <text x="24" y="104" font-family="Noto Sans JP" font-weight="900" font-size="30">大雨で、</text>
+          <text x="24" y="146" font-family="Noto Sans JP" font-weight="900" font-size="30">町の水路がこわれた。</text>
+          <text x="24" y="180" font-family="Noto Sans JP" font-weight="500" font-size="13" fill="#555">早く元に戻してほしい、と依頼が来た。</text>
+          <g filter="url(#grain)">
+            <path d="M-20 520 C 80 470, 260 560, 420 500 L 420 780 L -20 780 Z" fill="url(#gWater)"/>
+            <path d="M-20 300 C 120 260, 300 330, 420 280" stroke="url(#gC)" stroke-width="22" fill="none" opacity="0.8"/>
+          </g>
+          <!-- 町：白とグレーの立体 -->
+          <g filter="url(#grain)">
+            <polygon points="60,420 120,390 180,420 120,450" fill="#ededeb"/><polygon points="60,420 120,450 120,510 60,480" fill="url(#gGrey)"/><polygon points="120,450 180,420 180,480 120,510" fill="#b9b9b5"/>
+            <polygon points="230,380 280,355 330,380 280,405" fill="#ededeb"/><polygon points="230,380 280,405 280,470 230,445" fill="url(#gGrey)"/><polygon points="280,405 330,380 330,445 280,470" fill="#b9b9b5"/>
+            <polygon points="150,560 260,505 300,525 190,580" fill="#d8d8d4"/>
+          </g>
+          <!-- こわれた箱 -->
+          <g transform="translate(150 600) rotate(-14)" filter="url(#grain)">
+            <rect x="0" y="0" width="90" height="56" fill="url(#gGrey)"/><rect x="14" y="12" width="62" height="34" fill="#fff"/>
+          </g>
+          <path d="M210 590 l14 -18 l10 12 l14 -20" stroke="#000" stroke-width="2" fill="none"/>
+          <rect x="24" y="716" width="160" height="32" fill="#000"/><text x="104" y="737" text-anchor="middle" fill="#fff" font-family="Noto Sans JP" font-weight="700" font-size="13">直しにいく（音あり）</text>
+          <rect x="192" y="716" width="96" height="32" fill="#fff" stroke="#000"/><text x="240" y="737" text-anchor="middle" font-family="Noto Sans JP" font-weight="700" font-size="13">音なしで</text>
+        </svg></div>
+        <p class="cap">はじめ　大雨の夜<span>白い町を、水色の帯が流れこむ。こわれた箱が傾いている。</span></p>
+      </div>
+      <!-- 品質管理 -->
+      <div>
+        <div class="phone"><svg viewBox="0 0 390 780">
+          <text x="24" y="40" font-family="Noto Sans JP" font-weight="700" font-size="11">5 / 6　品質管理</text>
+          <text x="24" y="104" font-family="Noto Sans JP" font-weight="900" font-size="30">毎日つくって、</text>
+          <text x="24" y="146" font-family="Noto Sans JP" font-weight="900" font-size="30">こわして、確かめる。</text>
+          <g filter="url(#grain)">
+            <path d="M420 160 C 300 220, 260 420, 330 780" stroke="url(#gO)" stroke-width="60" fill="none" opacity="0.85"/>
+            <circle cx="70" cy="640" r="48" fill="url(#gP)"/>
+          </g>
+          <!-- 試験機 -->
+          <rect x="110" y="230" width="150" height="22" fill="#000"/><rect x="176" y="200" width="18" height="30" fill="#000"/>
+          <rect x="110" y="470" width="150" height="22" fill="#000"/><rect x="96" y="492" width="178" height="14" fill="#000"/>
+          <rect x="100" y="230" width="10" height="276" fill="#000"/><rect x="260" y="230" width="10" height="276" fill="#000"/>
+          <g filter="url(#grain)"><rect x="150" y="300" width="70" height="170" fill="url(#gGrey)"/><ellipse cx="185" cy="300" rx="35" ry="8" fill="#f4f4f2"/></g>
+          <path d="M150 300 L150 470 M220 300 L220 470" stroke="#000" stroke-width="1"/>
+          <path d="M170 360 l8 18 l-6 16 l10 20" stroke="#000" stroke-width="1.5" fill="none"/>
+          <!-- 針 -->
+          <g transform="translate(195 600)">
+            <path d="M-80 0 A80 80 0 0 1 80 0" stroke="#000" stroke-width="2" fill="none"/>
+            <path d="M48 -64 L58 -76" stroke="#E3764D" stroke-width="4"/><text x="62" y="-80" font-family="Noto Sans JP" font-weight="700" font-size="11" fill="#E3764D">基準</text>
+            <path d="M0 0 L58 -54" stroke="#000" stroke-width="3"/><circle r="5" fill="#000"/>
+          </g>
+          <text x="24" y="680" font-family="Noto Sans JP" font-weight="700" font-size="13">試験機を長押しして、押しつぶす</text>
+          <rect x="24" y="716" width="342" height="32" fill="#000"/><text x="195" y="737" text-anchor="middle" fill="#fff" font-family="Noto Sans JP" font-weight="700" font-size="13">押しつづける</text>
+        </svg></div>
+        <p class="cap">5　品質管理<span>長押しで力がかかり、筒にひびが走る。針が基準を越えた瞬間に「合格」。</span></p>
+      </div>
+      <!-- 終わり -->
+      <div>
+        <div class="phone"><svg viewBox="0 0 390 780">
+          <g filter="url(#grain)">
+            <path d="M-20 300 C 100 120, 300 120, 420 260" stroke="url(#gY)" stroke-width="56" fill="none"/>
+            <path d="M-20 360 C 110 200, 290 210, 420 330" stroke="url(#gC)" stroke-width="30" fill="none"/>
+            <path d="M-20 405 C 120 270, 280 280, 420 390" stroke="url(#gO)" stroke-width="18" fill="none"/>
+          </g>
+          <text x="24" y="40" font-family="Noto Sans JP" font-weight="700" font-size="11">町に、水と道が戻った。</text>
+          <text x="24" y="452" font-family="Noto Sans JP" font-weight="900" font-size="30">あなたは、</text>
+          <text x="24" y="494" font-family="Noto Sans JP" font-weight="900" font-size="30">どのバトンを持ちたい？</text>
+          <g font-family="Noto Sans JP" font-weight="700" font-size="13">
+            <rect x="24" y="524" width="165" height="32" fill="#fff" stroke="#000"/><rect x="24" y="524" width="6" height="32" fill="#32B3DC"/><text x="40" y="545">技術営業</text>
+            <rect x="201" y="524" width="165" height="32" fill="#fff" stroke="#000"/><rect x="201" y="524" width="6" height="32" fill="#B1CC37"/><text x="217" y="545">設計</text>
+            <rect x="24" y="564" width="165" height="32" fill="#fff" stroke="#000"/><rect x="24" y="564" width="6" height="32" fill="#EFD934"/><text x="40" y="585">開発</text>
+            <rect x="201" y="564" width="165" height="32" fill="#000"/><rect x="201" y="564" width="6" height="32" fill="#E99E30"/><text x="217" y="585" fill="#fff">製造管理</text>
+            <rect x="24" y="604" width="165" height="32" fill="#fff" stroke="#000"/><rect x="24" y="604" width="6" height="32" fill="#E3764D"/><text x="40" y="625">品質管理</text>
+            <rect x="201" y="604" width="165" height="32" fill="#fff" stroke="#000"/><rect x="201" y="604" width="6" height="32" fill="#0058A4"/><text x="217" y="625">営業</text>
+          </g>
+          <text x="24" y="680" font-family="Noto Sans JP" font-weight="500" font-size="13" fill="#555">選んだ理由を、面談で聞かせてください。</text>
+          <rect x="24" y="716" width="160" height="32" fill="#fff" stroke="#000"/><text x="104" y="737" text-anchor="middle" font-family="Noto Sans JP" font-weight="700" font-size="13">もう一度</text>
+          <text x="366" y="740" text-anchor="end" font-family="Noto Sans JP" font-weight="700" font-size="11" fill="#999">［ロゴ画像］</text>
+        </svg></div>
+        <p class="cap">終わり　どのバトンを持ちたい？<span>6色のバトンが1本のアーチにつながる。選んだ仕事の色が光る。</span></p>
+      </div>
+    </div>
+    <p class="note">※ 見本は配置と色の確認用の下書きです。本番は町や製品を立体で動かし、場面ごとに曲と効果音をつけます。</p>
+  </section>
+
+  <section>
+    <h2>決めてほしいこと<small>作り始める前に</small></h2>
+    <ol class="qa">
+      <li><b>送るタイミング</b><span class="mine">案：最終面接前面談の前日までに送り、面談の冒頭で「どのバトンを選んだ？」と聞く。</span></li>
+      <li><b>社員の写真</b><span class="mine">採用サイトの白黒写真を、各場面の「この仕事の人」として使えるか。使えなければ、写真なしで作る。</span></li>
+      <li><b>ロゴの画像</b><span class="mine">公式のロゴ画像（採用サイトのSVG）を、最後の画面に使ってよいか。</span></li>
+      <li><b>製品と町の描き方</b><span class="mine">実在の工場名や現場名は出さず、製品の種類（ボックスカルバートなど）だけを出す。町は架空。これでよいか。</span></li>
+      <li><b>選んだバトンの扱い</b><span class="mine">案：どこにも送らず、画面に出すだけ。面談で本人に口で聞く（学生の情報を集めない）。</span></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>進め方<small>1場面ずつ</small></h2>
+    <p class="body">はじめの場面から順に、1場面ずつ作って見せます。返事をもらってから次の場面に進みます。最初の1場面で見た目と触り心地の基準を決め、そのあとの場面はそれにそろえます。</p>
+  </section>
+
+  <footer>インフラテック株式会社　採用担当用　社内資料（案）。物語の町と出来事は架空です。数字は載せていません。載せるときは公式の会社概要で確かめ直します。</footer>
+</div>
+</body>
+</html>
