@@ -15,13 +15,13 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;   // 色はシェーダーの中で sRGB にしている
 $('stage').appendChild(renderer.domElement);
 const town = createTown();
-const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 300);
+const cam = new THREE.PerspectiveCamera(32, 1, 1, 300);
 
 function resize() {
   const w = innerWidth, h = innerHeight, pr = Math.min(2, devicePixelRatio || 1);
   renderer.setPixelRatio(pr); renderer.setSize(w, h);
   cam.aspect = w / h; cam.updateProjectionMatrix();
-  GRAIN.value = Math.max(1.5, Math.round(1.5 * pr));
+  GRAIN.value = pr;
   PSCALE.value = (h * pr) / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2));
 }
 addEventListener('resize', resize); resize();

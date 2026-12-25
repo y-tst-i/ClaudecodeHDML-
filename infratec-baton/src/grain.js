@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
-// 採用サイトの質感：グラデーションを「粒」で描く。
-// 色の変わり目を、画面の画素ごとの乱数で 2〜3 色から選ぶ（スプレーで吹いたようなざらつき）。
-// 乱数は画面の位置だけで決まる（時間で揺れない）。粒の大きさは uGrain（画面の画素）。
+// 採用サイトの質感：なめらかなグラデーションの上に、ごく細かい粒を薄くのせる。
+// 粒は色の変わり目にだけ出る（真っ白な面は白いまま）。形のふちは粒で溶ける。
+// 乱数は画面の位置だけで決まる（時間で揺れない）。粒の大きさは uGrain（画面の画素。main.js が 1 CSS 画素に合わせる）。
 
 export const GRAIN = { value: 2 };
 export const PSCALE = { value: 400 };   // 点の大きさ：画面の高さ ÷ (2·tan(画角/2))。main.js が合わせる
@@ -11,11 +11,20 @@ export const LIGHT = { value: new THREE.Vector3(-0.45, 0.8, 0.4).normalize() };
 const COMMON = /* glsl */`
   uniform float uGrain;
   float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-  float grain() { return hash12(floor(gl_FragCoord.xy / uGrain)); }
-  // 0〜1 の濃さ t を、3色の粒で描く（0＝a、0.5＝b、1＝c）
+  // 粒の乱数：画素の位置から整数で混ぜる（小数の式だと、場所によって縞が出る）
+  float ihash(vec2 c, uint k) {
+    uvec2 q = uvec2(ivec2(c) + 4096);
+    uint h = (q.x * 73856093u) ^ (q.y * 19349663u) ^ (k * 83492791u);
+    h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; h ^= h >> 16;
+    return float(h) / 4294967295.0;
+  }
+  float grain() { return ihash(floor(gl_FragCoord.xy / uGrain), 0u); }
+  float grain2(float k) { return ihash(floor(gl_FragCoord.xy / uGrain), uint(k)); }
+  // 0〜1 の濃さ t を、a→b→c のなめらかなグラデーションで描く。濃さを粒の分だけ前後にずらして、色の変わり目をざらつかせる
   vec3 stipple3(vec3 a, vec3 b, vec3 c, float t) {
-    float g = grain(); t = clamp(t, 0.0, 1.0);
-    return t < 0.5 ? mix(a, b, step(g, t * 2.0)) : mix(b, c, step(g, t * 2.0 - 1.0));
+    t += (grain() - 0.5) * 0.26 * smoothstep(0.0, 0.12, t);
+    t = clamp(t, 0.0, 1.0);
+    return t < 0.5 ? mix(a, b, t * 2.0) : mix(b, c, t * 2.0 - 1.0);
   }
   vec3 toSRGB(vec3 c) { return pow(c, vec3(1.0 / 2.2)); }`;
 
@@ -72,8 +81,8 @@ export function ribbon(a, b, opts = {}) {
         if (g > alpha) discard;
         vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
         float lit = clamp(dot(n, uLight) * 0.5 + 0.5, 0.0, 1.0);
-        vec3 c = mix(uA, uB, step(hash12(floor(gl_FragCoord.xy / uGrain) + 7.0), u));
-        c = mix(c, c * 0.82, step(lit, 0.42 + 0.3 * hash12(floor(gl_FragCoord.xy / uGrain) + 3.0)));
+        vec3 c = mix(uA, uB, clamp(u + (grain2(7.0) - 0.5) * 0.3, 0.0, 1.0));
+        c *= mix(0.8, 1.0, smoothstep(0.25, 0.75, lit + (grain2(3.0) - 0.5) * 0.3));
         gl_FragColor = vec4(toSRGB(c), 1.0);
       }`,
   });

@@ -113,8 +113,8 @@ export function createTown() {
   world.add(topL, topR);
   // 側面と水路の壁・底
   const sideMat = solid(SHADE, DARK, '#5f5f5b', { amb: 0.35, floor: -TH - 0.2 });
-  const bodyL = new THREE.Mesh(new THREE.BoxGeometry(RX0 + S, TH, 2 * S), sideMat); bodyL.position.set((-S + RX0) / 2, -TH / 2 - 0.001, 0);
-  const bodyR = new THREE.Mesh(new THREE.BoxGeometry(S - RX1, TH, 2 * S), sideMat); bodyR.position.set((RX1 + S) / 2, -TH / 2 - 0.001, 0);
+  const bodyL = new THREE.Mesh(new THREE.BoxGeometry(RX0 + S, TH, 2 * S), sideMat); bodyL.position.set((-S + RX0) / 2, -TH / 2 - 0.03, 0);
+  const bodyR = new THREE.Mesh(new THREE.BoxGeometry(S - RX1, TH, 2 * S), sideMat); bodyR.position.set((RX1 + S) / 2, -TH / 2 - 0.03, 0);
   const bodyF = new THREE.Mesh(new THREE.BoxGeometry(RX1 - RX0, TH + RFLOOR, 2 * S), sideMat); bodyF.position.set((RX0 + RX1) / 2, RFLOOR - (TH + RFLOOR) / 2, 0);
   world.add(bodyL, bodyR, bodyF);
 
@@ -162,7 +162,7 @@ export function createTown() {
   const innMesh = new THREE.Mesh(new THREE.BoxGeometry(inn.w, inn.h, inn.d).translate(0, inn.h / 2, 0), wallMat); innMesh.position.set(inn.x, 0, inn.z); world.add(innMesh);
   const innRoof = new THREE.Mesh(new THREE.BoxGeometry(inn.w + 0.2, 0.1, inn.d + 0.2), solid(PAL.o, '#c98425', '#9a6216', { amb: 0.4 })); innRoof.position.set(inn.x, inn.h + 0.05, inn.z); world.add(innRoof);
   const treeMat = solid(PAL.g, '#8fae1f', '#5f7d10', { amb: 0.3 });
-  world.add(instanced(new THREE.IcosahedronGeometry(0.32, 1).translate(0, 0.42, 0), treeMat, trees.map((t) => ({ x: t.x, z: t.z, sy: 1.15 }))));
+  world.add(instanced(new THREE.IcosahedronGeometry(0.32, 4).translate(0, 0.42, 0), treeMat, trees.map((t) => ({ x: t.x, z: t.z, sy: 1.15 }))));
 
   // ---------- 車（横の道路を走る。道が落ちたら手前で止まる） ----------
   const carMat = solid('#f4f4f2', SHADE, DARK, { amb: 0.3 });

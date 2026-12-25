@@ -32,7 +32,7 @@ const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromi
 const VIEWS = { mobile: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 } };
 const errors = [], files = [];
 for (const [vname, viewport] of Object.entries(VIEWS)) {
-  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport, deviceScaleFactor: +(process.env.DSF ?? 1) });
   page.on('pageerror', (e) => errors.push(`${vname}: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && !m.text().includes('navigator.vibrate') && errors.push(`${vname}: ${m.text()}`));
   for (const [k, q, T] of SHOTS) {
