@@ -15,14 +15,13 @@ export const BATON = new THREE.Vector3(0, 3.55, 1.0), CRACK = FIRST + 1.2;   // 
 // 結果：鉄筋を特別に組むか、壁を厚くするかの2通りが正解。とても厚いと重すぎて運べない
 export const judge = ({ th, re }) => (th === 2 ? 'heavy' : th === 0 && re === 2 ? 'rebar' : th === 1 && re >= 1 ? 'thick' : th + re === 1 ? 'crack1' : 'crack2');
 const good = (k) => k === 'rebar' || k === 'thick';
-export const weight = ({ th, re }) => [0.5, 0.68, 0.94][th] + re * 0.03;   // 運べる重さの線は 0.8
 export const now = (a) => a.set.at(-1) ?? { t: 0, th: 0, re: 0 };
 const okAt = (a) => { const l = a.test.at(-1); return l && good(judge(l)) ? l.t + RUN : Infinity; };
 
 const SAY = {
   crack2: ['また、ひびが入った。', 'まだ、弱い。もっと丈夫にしたい。'],
   crack1: ['おしい。\n細いひびが残った。', 'あと少しだけ、丈夫にしたい。'],
-  heavy: ['丈夫だけど、\n重すぎる。', '線をこえると、運べない。運ぶ所まで考える。'],
+  heavy: ['丈夫だけど、\n重すぎる。', '工場から運べない。つくった後のことも考える。'],
   rebar: ['こわれない。\n鉄筋で、支えた。', '壁の厚さはそのままで、鉄筋を特別に組んだ箱。'],
   thick: ['こわれない。\n厚い壁で、支えた。', '壁を厚くして、鉄筋も足した箱。'],
 };
@@ -36,7 +35,7 @@ export function view(t, a) {
   if (e >= OKT) return { key: 'e1', title: '答えは、\n1つじゃなかった。', sub: '厚い壁と、特別な鉄筋。どちらも実際につくる箱。' };
   if (run) return { key: 'run' + a.test.length, who: '試験', title: 'トラックを通す。', sub: '道のすぐ下で、重さを受けとめられるか。', panel: 1, busy: 1 };
   if (l) { const k = judge(l); return { key: 'r' + a.test.length, title: SAY[k][0], sub: SAY[k][1], panel: good(k) ? 0 : 1, kind: k }; }
-  return { key: 'q', title: 'ふつうの箱では、\nひびが入った。', sub: '壁の厚さと鉄筋を変えて、こわれない箱を考える。', panel: 1 };
+  return { key: 'q', title: 'ふつうの箱では、\nひびが入った。', sub: '運べる重さのままで、こわれない箱にする。', panel: 1 };
 }
 // 音と、バトンの状態
 export const state = (t, a) => ({ night: 0, day: 1, flash: 0, rain: 0, level: 0, flood: 0, pad: 0.05, baton: smooth(OKT + TWO - 0.2, OKT + TWO + 1.2, t - okAt(a)), batonTint: 2 });

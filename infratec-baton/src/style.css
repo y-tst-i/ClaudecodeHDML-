@@ -79,11 +79,8 @@ body[data-phase="intro"] #say, body[data-phase="next"] #say { opacity: 0; transi
 .seg { grid-column: 2 / 4; display: grid; grid-template-columns: repeat(3, 1fr); }
 .seg .btn { padding: 0; margin-left: -1px; }
 .seg .btn[aria-pressed="true"] { background: #000; color: #fff; }
-.meter { position: relative; height: 8px; background: #e2e2e2; }
-.meter i { position: absolute; inset: 0; background: #000; transform-origin: left; transform: scaleX(0.5); transition: transform .35s cubic-bezier(.2,.7,.2,1), background-color .2s; }
-.meter em { position: absolute; left: 80%; top: -8px; bottom: -8px; width: 2px; background: #e2452c; }
-.meter.over i { background: #e2452c; }
-#weightText { width: 120px; font-size: 12px; font-weight: 700; }
+#weightText { grid-column: 2 / 4; font-weight: 700; }
+#weightText.over { color: #c8321c; }
 #runTest { margin-top: 8px; }
 #lab.busy .btn { pointer-events: none; background: #e6e6e6; color: #888; border-color: #bbb; }
 /* 場所が変わる時に、一度白くとばす */

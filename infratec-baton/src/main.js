@@ -145,10 +145,9 @@ function setBox(key, i) {
   st.lab.set.push({ t, th: cur.th, re: cur.re, [key]: i }); audio.tick(); drawLab();
 }
 function drawLab() {
-  const cur = DEV.now(st.lab), w = DEV.weight(cur);
+  const cur = DEV.now(st.lab), heavy = DEV.judge(cur) === 'heavy';
   for (const key of ['th', 're']) document.querySelectorAll(`#lab [data-key="${key}"] button`).forEach((b, i) => { b.setAttribute('aria-pressed', i === cur[key]); });
-  $('weight').style.transform = `scaleX(${w})`; $('weight').parentElement.classList.toggle('over', w > 0.8);
-  $('weightText').textContent = w > 0.8 ? '重すぎて、運べない' : '運べる';
+  $('weightText').textContent = heavy ? '× 重すぎて、運べない' : '○ 運べる重さ'; $('weightText').classList.toggle('over', heavy);
 }
 for (const [key, names] of [['th', DEV.TH], ['re', DEV.RE]]) names.forEach((n, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = n; b.onclick = () => setBox(key, i); document.querySelector(`#lab [data-key="${key}"]`).append(b); });
 $('runTest').onclick = () => { const t = local(); if (st.phase !== 'dev' || DEV.busy(t, st.lab)) return; const { th, re } = DEV.now(st.lab); st.lab.test.push({ t, th, re }); audio.tick(); };
