@@ -19,7 +19,7 @@ const ALL = {
     ['fall', '?at=storm&skip=9', 9.8], ['flood', '?at=storm&skip=12', 13.6], ['req', '?at=storm&skip=16', 17.5],
     ['baton', '?at=storm&skip=19', 20.5], ['next', '?at=next', 2.2],
     ['se0', '?at=se&skip=2.6', 3.4], ['se1', '?at=se&skip=5.6', 6.2], ['se1ng', '?at=se&skip=7&miss=6.6', 7.6], ['se1ok', '?at=se&skip=8&ok=6.6', 9.4],
-    ['se2ok', '?at=se&skip=14&ok=6.6,12.6', 15.4], ['se3ok', '?at=se&skip=21&ok=6.6,12.6,18.6', 21.8], ['sesheet', '?at=se&skip=25&ok=6.6,12.6,18.6', 25.6],
+    ['se2ok', '?at=se&skip=14&ok=6.6,12.6', 15.4], ['se2', '?at=se&skip=11&ok=6.6', 12], ['se3ok', '?at=se&skip=21&ok=6.6,12.6,18.6', 21.8], ['sesheet', '?at=se&skip=25&ok=6.6,12.6,18.6', 25.6],
     ['seacid', '?at=se&skip=30&ok=6.6,12.6,18.6', 30.8], ['sebaton', '?at=se&skip=35&ok=6.6,12.6,18.6', 35.6], ['next2', '?at=next&job=2', 2.2],
   ],
   draft: [['intro', '', 2.5]],

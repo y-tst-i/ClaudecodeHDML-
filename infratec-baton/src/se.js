@@ -7,21 +7,22 @@ import { smooth, clamp01, CROSS, RX0, RX1, RFLOOR, AZ0, AZ1, PAL } from './town.
 //   a = { ok: [伝わった時刻 ×0〜3], miss: [{ q: 何問目, t: 時刻 }] }
 
 const OFFICE = '町の役所の人', CONSUL = '建設コンサルタント';
+// カードの | は、折り返してよい所
 export const QS = [
   { who: OFFICE, title: '「早く、直せる？」', sub: '毎日使う道だから、長くは止められない。',
     cards: [
-      { t: 'プレキャストなので、工期の短縮が可能です。', re: '「プレ…キャスト？」', sub: 'はじめて聞く言葉では、伝わらなかった。' },
-      { t: '工場で先につくって、運んで据えます。現場の工事が短く済みます。', ok: 1, re: '「それなら、\n早く通れるね。」', sub: '工場で前もってつくる製品を、プレキャストという。' },
+      { t: 'プレキャストなので、|工期の短縮が可能です。', re: '「プレ…キャスト？」', sub: 'はじめて聞く言葉では、伝わらなかった。' },
+      { t: '工場でつくった物を、|現場に運んで置きます。|一からつくるより、|早く直せます。', ok: 1, re: '「それなら、\n早く通れるね。」', sub: '工場で前もってつくる製品を、プレキャストという。' },
     ] },
   { who: CONSUL, title: '「丈夫だと、\nどうして言える？」', sub: '工事の設計図に入れるには、理由がいる。',
     cards: [
-      { t: '設計がつくった図面と計算書です。上を通る車の重さで、確かめてあります。', ok: 1, re: '「これなら、\n設計図に入れられる。」', sub: '技術営業のうしろで、設計も走っている。' },
+      { t: '重いトラックが通っても|こわれないか、|設計が計算して、|確かめてあります。', ok: 1, re: '「これなら、\n設計図に入れられる。」', sub: '技術営業のうしろで、設計も走っている。' },
       { t: 'うちの製品は丈夫です。信じてください。', re: '「信じたいけれど、\n理由が知りたい。」', sub: '気持ちだけでは、決められない。' },
     ] },
   { who: OFFICE, title: '「困る所は、ない？」', sub: '良い話ばかりだと、少し心配になる。',
     cards: [
       { t: 'ありません。良いことばかりです。', re: '「本当に？」', sub: 'かえって、心配にさせてしまった。' },
-      { t: '重くて大きいので、運ぶ道とクレーンの場所を、先に決めておきます。', ok: 1, re: '「先に言ってくれて、\n助かるよ。」', sub: '大変な所を伝えて、準備までするのが提案。' },
+      { t: '重くて大きいので、|運ぶ道とクレーンの場所を、|先に決めておきます。', ok: 1, re: '「先に言ってくれて、\n助かるよ。」', sub: '大変な所を伝えて、準備までするのが提案。' },
     ] },
 ];
 const Q0 = 4.6, REACT = 4.2, SHEET = 4.8, ACID = 5.0;
@@ -137,11 +138,13 @@ export function createSe(scene) {
   sh.holes.push(new THREE.Path([[-W / 2 + T, T], [-W / 2 + T, H - T], [W / 2 - T, H - T], [W / 2 - T, T]].map((p) => new THREE.Vector2(...p))));
   const fillMat = noOutline(new THREE.MeshBasicMaterial({ color: '#7fd3f2', transparent: true, opacity: 0, depthTest: false }));
   const fill = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: L, bevelEnabled: false }).translate(0, 0, -L / 2), fillMat); fill.renderOrder = 11; box.add(fill);
-  // 寸法線（図面）と、上からの重さ（計算）
+  // 寸法線（図面）と、上を通る重いトラック（計算）
   const dims = [[[-W / 2, -0.14, L / 2], [W / 2, -0.14, L / 2]], [[-W / 2, -0.2, L / 2], [-W / 2, -0.08, L / 2]], [[W / 2, -0.2, L / 2], [W / 2, -0.08, L / 2]], [[W / 2 + 0.14, 0, L / 2], [W / 2 + 0.14, H, L / 2]], [[W / 2 + 0.08, 0, L / 2], [W / 2 + 0.2, 0, L / 2]], [[W / 2 + 0.08, H, L / 2], [W / 2 + 0.2, H, L / 2]]];
   const dimMat = noOutline(new THREE.MeshBasicMaterial({ color: '#26344a', depthTest: false, transparent: true })), dim = new THREE.InstancedMesh(bar, dimMat, dims.length); dim.frustumCulled = false; dim.renderOrder = 13; box.add(dim);
-  const loadMat = noOutline(new THREE.MeshBasicMaterial({ color: PAL.r, depthTest: false, transparent: true }));
-  const loads = [-0.5, 0, 0.5].map((x) => { const g = new THREE.Group(); const c = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.13, 20).rotateX(Math.PI), loadMat), s = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.2, 12), loadMat); c.position.y = 0.065; s.position.y = 0.23; g.add(c, s); g.position.x = x; c.renderOrder = s.renderOrder = 13; box.add(g); return g; });
+  const truck = new THREE.Group(); box.add(truck);
+  for (const [w, h, d, x, y, c] of [[0.62, 0.3, 0.4, -0.14, 0.27, '#f2f2ee'], [0.24, 0.26, 0.38, 0.32, 0.23, PAL.r], [0.06, 0.12, 0.34, 0.42, 0.28, '#2d3a4a'], [0.86, 0.05, 0.36, 0, 0.1, '#3b4048']]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), toon({ color: c })); m.position.set(x, y, 0); m.castShadow = true; truck.add(m); }
+  for (const x of [-0.32, -0.14, 0.3]) for (const z of [-0.17, 0.17]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.07, 18).rotateX(Math.PI / 2), toon({ color: '#23262b' })); m.position.set(x, 0.07, z); truck.add(m); }
+  truck.traverse((m) => { if (m.isMesh) { m.material.transparent = true; m.renderOrder = 14; } });   // 青い箱の上に描く
   // 運ぶ道（点線）と、クレーンの場所
   const NR = 16, route = new THREE.InstancedMesh(bar, noOutline(new THREE.MeshBasicMaterial({ color: '#0a86c4' })), NR); route.frustumCulled = false; root.add(route);
   const CX = 4.1, crane = [[[CX, 0, 1], [CX, 1.5, 1]], [[CX + 0.5, 1.28, 1], [CROSS.x, 2.2, 1]], [[CROSS.x, 2.2, 1], [CROSS.x, 0, 1]], [[CX - 0.32, 0.04, 0.68], [CX + 0.32, 0.04, 0.68]], [[CX - 0.32, 0.04, 1.32], [CX + 0.32, 0.04, 1.32]], [[CX - 0.32, 0.04, 0.68], [CX - 0.32, 0.04, 1.32]], [[CX + 0.32, 0.04, 0.68], [CX + 0.32, 0.04, 1.32]]];
@@ -178,8 +181,10 @@ export function createSe(scene) {
       box.position.set(CROSS.x, THREE.MathUtils.lerp(0.75 + Math.sin(t * 1.5) * 0.04, RFLOOR, p3), CROSS.z);
       segs.forEach((s, i) => stroke(edges, i, s, clamp01(p1 * 1.8 - (i / segs.length) * 0.8), 0.028)); edges.instanceMatrix.needsUpdate = true;
       fillMat.opacity = 0.12 * p1 + 0.34 * p2 + 0.14 * p3;
-      const d = p2 * (1 - p3); dim.visible = d > 0.01; dimMat.opacity = loadMat.opacity = d; dims.forEach((s, i) => stroke(dim, i, s, p2, 0.02)); dim.instanceMatrix.needsUpdate = true;
-      loads.forEach((g, i) => { g.visible = d > 0.01; g.position.y = H + 0.05 + 0.09 * (1 - Math.abs(Math.sin(t * 2.6 - i * 0.5))); });
+      const d = p2 * (1 - p3); dim.visible = d > 0.01; dimMat.opacity = d; dims.forEach((s, i) => stroke(dim, i, s, p2, 0.02)); dim.instanceMatrix.needsUpdate = true;
+// トラックが左から来て、箱のまん中で止まる（重さで、ほんの少し沈む）
+      const tk = k2 < 0 ? 0 : 1 - (1 - clamp01((k2 - 0.5) / 1.6)) ** 3, ts = smooth(0.4, 0.7, k2) * (1 - smooth(0.2, 0.7, k3));
+      truck.visible = ts > 0.01; truck.scale.setScalar(Math.max(1e-3, ts * 1.25)); truck.position.set(-1.1 + 1.1 * tk, H + 0.01 - 0.012 * Math.sin(Math.min(k2, 6) * 9) * Math.exp(-Math.max(0, k2 - 1.6) * 2) * tk, 0.3);
     }
     const r = k3 < 0 ? 0 : clamp01(k3 / 1.2);
     route.visible = cr.visible = r > 0;

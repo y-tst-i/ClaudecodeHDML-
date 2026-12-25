@@ -66,6 +66,7 @@ body[data-phase="intro"] #say, body[data-phase="next"] #say { opacity: 0; transi
 #cards.on { opacity: 1; visibility: visible; transform: none; transition: opacity .5s, transform .5s; }
 #cards p { margin: 0; font-size: 13px; font-weight: 700; justify-self: start; background: #000; color: #fff; padding: 0 8px; line-height: 24px; }
 .card { min-height: 72px; padding: 8px 16px; border: 1px solid #000; border-radius: 0; background: #fff; color: #000; font: 700 15px/1.6 var(--font); letter-spacing: 0; text-align: left; cursor: pointer; transition: background-color .15s, color .15s; }
+.card span { display: inline-block; }
 .card:hover { background: #000; color: #fff; }
 .card:disabled { background: #e6e6e6; color: #888; border-color: #bbb; cursor: default; }
 

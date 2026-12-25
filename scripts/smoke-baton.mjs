@@ -19,7 +19,7 @@ await page.click('#startSound');
 await page.waitForSelector('#take.on'); await page.click('#take');
 await page.waitForSelector('#cont.on'); await say('技術営業のバトンを受けとった');
 await page.click('#goJob');
-const OK = ['工場で先に', '設計がつくった', '重くて大きい'];
+const OK = ['工場でつくった物を', '重いトラック', '重くて大きい'];
 for (let i = 0; i < 3; i++) {
   const right = page.locator('#cards.on .card', { hasText: OK[i] }), wrong = page.locator('#cards.on .card').filter({ hasNotText: OK[i] });
   await right.waitFor();

@@ -208,7 +208,7 @@ function frame() {
       st.lastIdx = v.key;
       if (v.title) show(v.title, v.sub, '', v.who); else $('say').classList.remove('on');
       if (v.key === 'e1') audio.ding();
-      if (v.q !== undefined) { const Q = SE.QS[v.q]; document.querySelectorAll('#cards .card').forEach((b, i) => { b.textContent = Q.cards[i].t; b.disabled = v.miss && !Q.cards[i].ok; }); }
+      if (v.q !== undefined) { const Q = SE.QS[v.q]; document.querySelectorAll('#cards .card').forEach((b, i) => { b.innerHTML = Q.cards[i].t.split('|').map((w) => `<span>${w}</span>`).join(''); b.disabled = v.miss && !Q.cards[i].ok; }); }
     }
     $('cards').classList.toggle('on', v.q !== undefined); $('take').classList.toggle('on', !!v.take); $('take').textContent = '次のバトンを受けとる';
     document.body.classList.toggle('day', s.day > 0.5); document.body.classList.add('relay');
