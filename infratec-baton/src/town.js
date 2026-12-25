@@ -14,11 +14,11 @@ export const smooth = (a, b, x) => { const k = clamp01((x - a) / (b - a)); retur
 
 // 町の寸法
 export const S = 8;                       // 島は x, z とも -S〜S
-const TH = 1.6;                           // 島の厚み
+export const TH = 1.6;                           // 島の厚み
 export const RX0 = 1.4, RX1 = 3.0;        // 水路の x 範囲
-const RFLOOR = -0.7;                      // 水路の底
+export const RFLOOR = -0.7;                      // 水路の底
 export const AZ0 = 0.3, AZ1 = 1.7;        // 横の道路（x 方向）の z 範囲
-const BX0 = -3.4, BX1 = -2.2;             // 縦の道路（z 方向）の x 範囲
+export const BX0 = -3.4, BX1 = -2.2;             // 縦の道路（z 方向）の x 範囲
 export const CROSS = new THREE.Vector3((RX0 + RX1) / 2, 0, (AZ0 + AZ1) / 2);   // こわれる所
 
 // 色（採用サイトの色）
@@ -155,14 +155,14 @@ export function createTown() {
   // ---------- 建物・木 ----------
   const wallMat = solid(WHITE, SHADE, DARK, { amb: 0.22 });
   const houses = blocks.filter((b) => !b.inn);
-  world.add(instanced(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), wallMat, houses.map((b) => ({ x: b.x, z: b.z, sx: b.w, sy: b.h, sz: b.d, ry: b.ry }))));
+  const houseMesh = instanced(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), wallMat, houses.map((b) => ({ x: b.x, z: b.z, sx: b.w, sy: b.h, sz: b.d, ry: b.ry }))); world.add(houseMesh);
   const roofMat = solid('#e9e9e6', '#bdbdb8', '#80807b', { amb: 0.2 });
-  world.add(instanced(roofGeo(), roofMat, houses.filter((b) => b.roof).map((b) => ({ x: b.x, y: b.h, z: b.z, sx: b.w * 1.08, sy: b.w * 0.9, sz: b.d * 1.1, ry: b.ry }))));
+  const roofMesh = instanced(roofGeo(), roofMat, houses.filter((b) => b.roof).map((b) => ({ x: b.x, y: b.h, z: b.z, sx: b.w * 1.08, sy: b.w * 0.9, sz: b.d * 1.1, ry: b.ry }))); world.add(roofMesh);
   const inn = blocks.find((b) => b.inn);
   const innMesh = new THREE.Mesh(new THREE.BoxGeometry(inn.w, inn.h, inn.d).translate(0, inn.h / 2, 0), wallMat); innMesh.position.set(inn.x, 0, inn.z); world.add(innMesh);
   const innRoof = new THREE.Mesh(new THREE.BoxGeometry(inn.w + 0.2, 0.1, inn.d + 0.2), solid(PAL.o, '#c98425', '#9a6216', { amb: 0.4 })); innRoof.position.set(inn.x, inn.h + 0.05, inn.z); world.add(innRoof);
   const treeMat = solid(PAL.g, '#8fae1f', '#5f7d10', { amb: 0.3 });
-  world.add(instanced(new THREE.IcosahedronGeometry(0.32, 4).translate(0, 0.42, 0), treeMat, trees.map((t) => ({ x: t.x, z: t.z, sy: 1.15 }))));
+  const treeMesh = instanced(new THREE.IcosahedronGeometry(0.32, 4).translate(0, 0.42, 0), treeMat, trees.map((t) => ({ x: t.x, z: t.z, sy: 1.15 }))); world.add(treeMesh);
 
   // ---------- 車（横の道路を走る。道が落ちたら手前で止まる） ----------
   const carMat = solid('#f4f4f2', SHADE, DARK, { amb: 0.3 });
@@ -303,5 +303,7 @@ export function createTown() {
       baton.position.copy(s.batonPos); baton.quaternion.copy(s.batonQuat); baton.scale.setScalar(s.batonScale);
     }
   }
-  return { scene, update, baton, center: new THREE.Vector3(0, -0.4, 0) };
+  // 見比べ用（looks.js）に部品を渡す
+  const parts = { world, topL, topR, bodyL, bodyR, bodyF, river, pit, flood, wallL, wallR, dL, dR, crack, houseMesh, roofMesh, innMesh, innRoof, treeMesh, carMesh, carTop, steam, rain, deco, debris, houses, trees, inn, gtex };
+  return { scene, update, baton, parts, center: new THREE.Vector3(0, -0.4, 0) };
 }
