@@ -51,19 +51,27 @@ export function skyPlane(paint) {
   const mat = noOutline(new THREE.ShaderMaterial({
     depthWrite: false, depthTest: false,
     uniforms: {
-      uNight: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1 },
+      uNight: { value: 0 }, uDay: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1 },
       tDusk: { value: paint.dusk }, tNight: { value: paint.storm }, uTexAspect: { value: paint.dusk.image.width / paint.dusk.image.height },
     },
     vertexShader: /* glsl */`varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.9999, 1.0); }`,
     fragmentShader: /* glsl */`
-      uniform float uNight; uniform float uFlash; uniform float uTime; uniform float uAspect; uniform sampler2D tDusk; uniform sampler2D tNight; uniform float uTexAspect;
+      uniform float uNight; uniform float uDay; uniform float uFlash; uniform float uTime; uniform float uAspect; uniform sampler2D tDusk; uniform sampler2D tNight; uniform float uTexAspect;
       varying vec2 vUv;
       void main() {
         // 画面をおおうように合わせる（はみ出しは切る）。ふちが出ない幅だけ、ゆっくり横に流す
         vec2 uv = (vUv - 0.5) * 0.96;
         if (uAspect > uTexAspect) uv.y *= uTexAspect / uAspect; else uv.x *= uAspect / uTexAspect;
         uv += vec2(0.5 + 0.019 * sin(uTime * 0.05), 0.5);
-        vec3 col = mix(texture2D(tDusk, uv).rgb, texture2D(tNight, uv).rgb, uNight);
+        vec3 dusk = texture2D(tDusk, uv).rgb;
+        vec3 col = mix(dusk, texture2D(tNight, uv).rgb, uNight);
+        if (uDay > 0.0) {
+          // 朝：夕焼けの絵から雲の濃淡だけを取り出し、朝の空の色にのせる
+          vec3 c = pow(dusk, vec3(1.0 / 2.2)), base = mix(vec3(0.97, 0.62, 0.46), vec3(0.32, 0.39, 0.67), smoothstep(0.05, 0.95, uv.y));
+          float cloud = dot(c - base, vec3(0.45, 0.35, 0.20));
+          vec3 day = mix(vec3(1.0, 0.93, 0.82), vec3(0.42, 0.68, 0.92), smoothstep(0.05, 0.85, uv.y)) + cloud * vec3(1.35, 1.1, 0.9);
+          col = mix(col, pow(clamp(day, 0.0, 1.0), vec3(2.2)), uDay);
+        }
         col = mix(col, vec3(0.72, 0.79, 1.0), uFlash * 0.75);
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>

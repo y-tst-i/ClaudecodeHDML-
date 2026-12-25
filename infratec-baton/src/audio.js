@@ -106,6 +106,15 @@ export const audio = {
       o.connect(g).connect(master); o.start(t); o.stop(t + 1.7);
     });
   },
+  // 伝わらなかった時の、やわらかい低い音
+  hmm() {
+    if (!ac || !on) return;
+    [[330, 0], [277, 0.16]].forEach(([fr, d]) => {
+      const t = ac.currentTime + d, o = ac.createOscillator(); o.type = 'triangle'; o.frequency.value = fr;
+      const g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.14, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+      o.connect(g).connect(master); o.start(t); o.stop(t + 0.4);
+    });
+  },
   tick() {
     if (!ac || !on) return;
     const t = ac.currentTime, o = ac.createOscillator(); o.frequency.value = 1600;

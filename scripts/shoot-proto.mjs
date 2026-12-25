@@ -18,6 +18,9 @@ const ALL = {
     ['intro', '', 2.5], ['rain', '?at=storm', 2.8], ['rise', '?at=storm&skip=5', 6.6], ['crack', '?at=storm&skip=7.5', 8.6],
     ['fall', '?at=storm&skip=9', 9.8], ['flood', '?at=storm&skip=12', 13.6], ['req', '?at=storm&skip=16', 17.5],
     ['baton', '?at=storm&skip=19', 20.5], ['next', '?at=next', 2.2],
+    ['se0', '?at=se&skip=2.6', 3.4], ['se1', '?at=se&skip=5.6', 6.2], ['se1ng', '?at=se&skip=7&miss=6.6', 7.6], ['se1ok', '?at=se&skip=8&ok=6.6', 9.4],
+    ['se2ok', '?at=se&skip=14&ok=6.6,12.6', 15.4], ['se3ok', '?at=se&skip=21&ok=6.6,12.6,18.6', 21.8], ['sesheet', '?at=se&skip=25&ok=6.6,12.6,18.6', 25.6],
+    ['seacid', '?at=se&skip=30&ok=6.6,12.6,18.6', 30.8], ['sebaton', '?at=se&skip=35&ok=6.6,12.6,18.6', 35.6], ['next2', '?at=next&job=2', 2.2],
   ],
   draft: [['intro', '', 2.5]],
 };
@@ -31,21 +34,27 @@ await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const VIEWS = { mobile: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 } };
 const errors = [], files = [];
-for (const [vname, viewport] of Object.entries(VIEWS)) {
-  const page = await browser.newPage({ viewport, deviceScaleFactor: +(process.env.DSF ?? 1) });
-  page.on('pageerror', (e) => errors.push(`${vname}: ${e.message}`));
-  page.on('console', (m) => m.type() === 'error' && !m.text().includes('navigator.vibrate') && errors.push(`${vname}: ${m.text()}`));
-  for (const [k, q, T] of SHOTS) {
+// 何枚かを同時に撮る。バトンは時計を止めて撮るので、待ち時間なしで、毎回同じ絵になる
+const FREEZE = name === 'baton';
+const JOBS = Object.entries(VIEWS).flatMap(([vname, viewport]) => SHOTS.map(([k, q, T]) => ({ vname, viewport, k, q, T, f: `${out}/${vname}-${k}.png` })));
+files.push(...JOBS);
+let next = 0;
+await Promise.all(Array.from({ length: +(process.env.PAR ?? 3) }, async () => {
+  for (let job; (job = JOBS[next++]);) {
+    const { vname, viewport, k, q, T, f } = job;
+    const page = await browser.newPage({ viewport, deviceScaleFactor: +(process.env.DSF ?? 1) });
+    page.on('pageerror', (e) => errors.push(`${vname} ${k}: ${e.message}`));
+    page.on('console', (m) => m.type() === 'error' && !m.text().includes('navigator.vibrate') && errors.push(`${vname} ${k}: ${m.text()}`));
+    if (FREEZE) await page.addInitScript(() => { window.__ms = 1000; performance.now = () => window.__ms; });
     await page.goto(url + q);
     await page.waitForFunction(() => window.__app, null, { timeout: 120000 });
-    await page.waitForFunction((T) => window.__app.state().t > T, T, { timeout: 300000, polling: 50 });
-    const f = `${out}/${vname}-${k}.png`;
+    if (FREEZE) { await page.evaluate((T) => { window.__ms += (T - window.__app.state().t) * 1000; }, T); await page.waitForTimeout(1600); }   // 文字の出方（CSS）が終わるまで
+    else await page.waitForFunction((T) => window.__app.state().t > T, T, { timeout: 300000, polling: 50 });
     await page.screenshot({ path: f });
-    files.push({ f, vname, k });
+    await page.close();
     console.log('✓', vname, k);
   }
-  await page.close();
-}
+}));
 const img = async (f) => `data:image/png;base64,${(await readFile(f)).toString('base64')}`;
 const cell = async (x, w) => `<figure><img src="${await img(x.f)}" style="width:${w}px"><figcaption>${x.vname} · ${x.k}</figcaption></figure>`;
 const mob = files.filter((x) => x.vname === 'mobile'), desk = files.filter((x) => x.vname === 'desktop');

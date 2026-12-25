@@ -36,14 +36,16 @@
       <p class="note">※ 町と出来事は架空のお話です。</p>
     </section>
 
-    <div id="say"><h2 id="sayTitle"></h2><p id="saySub"></p></div>
+    <div id="say"><p id="sayWho"></p><h2 id="sayTitle"></h2><p id="saySub"></p></div>
     <button id="take" class="btn primary" type="button">最初のバトンを受けとる</button>
 
+    <div id="cards"><p>どう答える？</p><button class="card" type="button"></button><button class="card" type="button"></button></div>
+
     <section id="cont" class="panel">
-      <p class="kicker">1 / 6　技術営業</p>
-      <h1 class="mid">建設コンサルタントと<br>役所に、直し方を<br>提案する。</h1>
-      <p class="body">この先の場面は、これから作ります。</p>
-      <div class="row"><button id="again" class="btn" type="button">はじめから見る</button></div>
+      <p class="kicker" id="contKicker"></p>
+      <h1 class="mid" id="contTitle"></h1>
+      <p class="body" id="contBody"></p>
+      <div class="row"><button id="goJob" class="btn primary" type="button"></button><button id="again" class="btn" type="button">はじめから見る</button></div>
     </section>
   </div>
   <script type="module" src="./src/main.js"></script>
