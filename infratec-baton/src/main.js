@@ -5,6 +5,7 @@ import { loadPaint } from './paint.js';
 import { OutlineEffect } from 'three/examples/jsm/effects/OutlineEffect.js';
 import { audio } from './audio.js';
 import * as SE from './se.js';
+import * as DEV from './dev.js';
 import logoUrl from './assets/logo.svg';
 
 // 体験型サイト「バトン」 — はじめ「大雨の夜」
@@ -20,9 +21,9 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 // アニメの背景風：輪郭線を引く
 const outline = new OutlineEffect(renderer, { defaultThickness: 0.006, defaultColor: [0.14, 0.15, 0.2], defaultAlpha: 1 });
 $('stage').appendChild(renderer.domElement);
-const town = createTown(await loadPaint());
+const paint = await loadPaint(), town = createTown(paint);
 const cam = new THREE.PerspectiveCamera(32, 1, 1, 300);
-const se = SE.createSe(town.scene);
+const se = SE.createSe(town.scene), dev = DEV.createDev(paint);
 
 function resize() {
   const w = innerWidth, h = innerHeight, pr = Math.min(2, devicePixelRatio || 1);
@@ -35,13 +36,14 @@ addEventListener('resize', resize); resize();
 
 // ---------- 状態 ----------
 const q = new URLSearchParams(location.search);
-const st = { phase: 'intro', start: performance.now() / 1000, yaw: 0, lastIdx: -1, fired: new Set(), job: 1, leave: 40, ans: { ok: [], miss: [] } };
+const st = { phase: 'intro', start: performance.now() / 1000, yaw: 0, lastIdx: -1, fired: new Set(), job: 1, leave: 40, ans: { ok: [], miss: [] }, lab: { set: [], test: [] } };
 const now = () => performance.now() / 1000;
 const local = () => now() - st.start;
 function go(phase, skip = 0) {
-  document.body.classList.remove('cont', 'relay', 'day'); $('cont').classList.remove('on'); $('cards').classList.remove('on'); $('take').classList.remove('on'); $('say').classList.remove('on');
+  document.body.classList.remove('cont', 'relay', 'day'); $('cont').classList.remove('on'); $('cards').classList.remove('on'); $('lab').classList.remove('on'); $('take').classList.remove('on'); $('say').classList.remove('on');
   if (phase === 'storm' || phase === 'intro') setRelay(0);
   if (phase === 'se') { st.ans = { ok: [], miss: [] }; setRelay(1); }
+  if (phase === 'dev') { st.lab = { set: [], test: [] }; setRelay(2); $('cut').classList.remove('on'); void $('cut').offsetWidth; $('cut').classList.add('on'); }   // 町から試験室へは、白くとばして移る
   st.phase = phase; st.start = now() - skip; st.lastIdx = -1; st.fired.clear(); document.body.dataset.phase = phase;
 }
 // 上の帯：now 番目の仕事が、いま走っている
@@ -50,7 +52,8 @@ function setRelay(now) { document.querySelectorAll('#relay li').forEach((li, i) 
 // 仕事と仕事のあいだの画面（バトンを受けとった所）
 const JOBS = {
   1: { kicker: '1 / 6　技術営業', title: '建設コンサルタントと<br>役所に、直し方を<br>提案する。', body: '建設コンサルタントは、道路や川の設計をする会社です。ここからは、あなたが技術営業です。', btn: '提案しに行く', to: 'se' },
-  2: { kicker: '2 / 6　開発', title: '何年も前から、<br>試していた。', body: 'この先の場面は、これから作ります。', btn: '技術営業をもう一度', to: 'se' },
+  2: { kicker: '2 / 6　開発', title: '道のすぐ下に<br>置ける箱を、<br>考える。', body: '時間を、ずっと前へさかのぼります。ここからは、あなたが開発です。', btn: '試験室へ行く', to: 'dev' },
+  3: { kicker: '3 / 6　営業', title: '工事を受け持つ<br>建設会社へ、<br>提案する。', body: 'この先の場面は、これから作ります。', btn: '開発をもう一度', to: 'dev' },
 };
 function receive(job, skip = 0) {
   st.job = job; const j = JOBS[job];
@@ -110,7 +113,8 @@ function camera(t, phase) {
   if (phase === 'se') {   // 夜の町のカメラから、水路の正面へ
     const k = smooth(0.2, 4.0, t), a = townCam(30, 'next'), b = SE.camParams(t, st.ans, cam.aspect);
     p = Object.fromEntries(Object.keys(a).map((n) => [n, THREE.MathUtils.lerp(a[n], b[n], k)]));
-  } else p = townCam(t, phase);
+  } else if (phase === 'dev') p = DEV.camParams(t, st.lab, cam.aspect);
+  else p = townCam(t, phase);
   const { pitch, dist } = p, yaw = p.yaw + st.yaw;
   TGT.set(p.x, p.y, p.z);
   cam.position.set(TGT.x + Math.sin(yaw) * Math.cos(pitch) * dist, TGT.y + Math.sin(pitch) * dist, TGT.z + Math.cos(yaw) * Math.cos(pitch) * dist);
@@ -135,6 +139,20 @@ function answer(i) {
   if (SE.QS[v.q].cards[i].ok) { st.ans.ok.push(t); audio.ding(); } else if (!v.miss) { st.ans.miss.push({ q: v.q, t }); audio.hmm(); }
 }
 
+// 試験室：箱の形を変える（壁の厚さ・鉄筋）、トラックを通す。変えた時刻だけを覚える
+function setBox(key, i) {
+  const t = local(), cur = DEV.now(st.lab); if (st.phase !== 'dev' || DEV.busy(t, st.lab) || cur[key] === i) return;
+  st.lab.set.push({ t, th: cur.th, re: cur.re, [key]: i }); audio.tick(); drawLab();
+}
+function drawLab() {
+  const cur = DEV.now(st.lab), w = DEV.weight(cur);
+  for (const key of ['th', 're']) document.querySelectorAll(`#lab [data-key="${key}"] button`).forEach((b, i) => { b.setAttribute('aria-pressed', i === cur[key]); });
+  $('weight').style.transform = `scaleX(${w})`; $('weight').parentElement.classList.toggle('over', w > 0.8);
+  $('weightText').textContent = w > 0.8 ? '重すぎて、運べない' : '運べる';
+}
+for (const [key, names] of [['th', DEV.TH], ['re', DEV.RE]]) names.forEach((n, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = n; b.onclick = () => setBox(key, i); document.querySelector(`#lab [data-key="${key}"]`).append(b); });
+$('runTest').onclick = () => { const t = local(); if (st.phase !== 'dev' || DEV.busy(t, st.lab)) return; const { th, re } = DEV.now(st.lab); st.lab.test.push({ t, th, re }); audio.tick(); };
+
 // ---------- ボタン ----------
 function start(withSound) {
   if (withSound) audio.start(); else audio.mute(true);
@@ -147,7 +165,7 @@ $('sound').onclick = () => {
   if (!audio.on) { audio.start(); audio.mute(false); $('sound').textContent = '音：あり'; } else { audio.mute(true); $('sound').textContent = '音：なし'; }
 };
 $('take').onclick = () => { audio.baton(); st.leave = local();   // 押した瞬間の絵のまま、つぎへ渡す
-  receive(st.phase === 'se' ? 2 : 1); };
+  receive({ se: 2, dev: 3 }[st.phase] ?? 1); };
 $('goJob').onclick = () => { audio.tick(); go(JOBS[st.job].to); };
 [...document.querySelectorAll('#cards .card')].forEach((b, i) => { b.onclick = () => answer(i); });
 $('again').onclick = () => { go('storm'); };
@@ -164,7 +182,8 @@ function hoverBaton(s, t) {
   s.batonPos = new THREE.Vector3(CROSS.x, 2.2 + Math.sin(t * 1.6) * 0.15, CROSS.z);
   s.batonQuat = cam.quaternion.clone().multiply(BQ.setFromEuler(E.set(t * 1.2, 0, 0.22 + Math.sin(t * 0.9) * 0.08)));
   s.batonScale = 2.4;
-  if (st.phase === 'se' || st.job === 2) { s.batonScale = 1.15; s.batonPos.y = 0.95 + Math.sin(t * 1.6) * 0.06; }
+  if (st.phase === 'dev' || (st.phase === 'next' && st.job === 3)) { s.batonScale = 1.5; s.batonPos.copy(DEV.BATON); s.batonPos.y += Math.sin(t * 1.6) * 0.06; }
+  else if (st.phase === 'se' || st.job === 2) { s.batonScale = 1.15; s.batonPos.y = 0.95 + Math.sin(t * 1.6) * 0.06; }
 }
 function frame() {
   const clock = now(), t = local();
@@ -185,18 +204,18 @@ function frame() {
     for (const f of FLASH) if (t > f) flash += Math.exp(-(t - f) * 7) * (0.7 + 0.3 * Math.sin((t - f) * 60));
     s.flash = clamp01(flash);
   } else if (st.phase === 'next') {
-    const j2 = st.job === 2, k = j2 ? SE.state(st.leave, st.ans) : stormState(30); k.flash = 0;   // 受けとる前の場面の、最後の絵のまま
+    const j2 = st.job === 2, j3 = st.job === 3, k = j2 ? SE.state(st.leave, st.ans) : j3 ? DEV.state(st.leave, st.lab) : stormState(30); k.flash = 0;   // 受けとる前の場面の、最後の絵のまま
     s = { ...k, baton: 1 };
     // バトンが手前（カメラ）へ飛んでくる
     const e = ease(t / 1.1);
-    if (j2) camera(st.leave, 'se'); else camera(30, 'next');
+    if (j2) camera(st.leave, 'se'); else if (j3) camera(st.leave, 'dev'); else camera(30, 'next');
     FWD.set(0, 0, -1).applyQuaternion(cam.quaternion);
-    const from = V.set(CROSS.x, j2 ? 0.95 : 2.2, CROSS.z), to = TGT.copy(cam.position).addScaledVector(FWD, 4).add(new THREE.Vector3(0, -0.4, 0));
+    const from = j3 ? V.copy(DEV.BATON) : V.set(CROSS.x, j2 ? 0.95 : 2.2, CROSS.z), to = TGT.copy(cam.position).addScaledVector(FWD, 4).add(new THREE.Vector3(0, -0.4, 0));
     s.batonPos = from.clone().lerp(to, e);
     const q0 = cam.quaternion.clone().multiply(BQ.setFromEuler(E.set(t * 1.2, 0, 0.22)));
     const q1 = cam.quaternion.clone().multiply(BQ2.setFromEuler(E.set(t * 1.2 + 2, 0, 0.5)));
     s.batonQuat = q0.slerp(q1, e);
-    s.batonScale = (j2 ? 1.15 : 2.4) * (1 - e * (j2 ? 0.2 : 0.6));
+    s.batonScale = j3 ? 1.5 - e * 0.6 : (j2 ? 1.15 : 2.4) * (1 - e * (j2 ? 0.2 : 0.6));
     s.baton = 1 - smooth(1.0, 1.5, t);
     $('cont').classList.toggle('on', t > 1.2); document.body.classList.toggle('cont', t > 1.0);
   }
@@ -213,18 +232,35 @@ function frame() {
     $('cards').classList.toggle('on', v.q !== undefined); $('take').classList.toggle('on', !!v.take); $('take').textContent = '次のバトンを受けとる';
     document.body.classList.toggle('day', s.day > 0.5); document.body.classList.add('relay');
   } else if (st.phase === 'storm') $('take').textContent = '最初のバトンを受けとる';
-  if (st.phase === 'next' && st.job === 2) se.update(true, st.leave, st.ans, cam); else se.update(st.phase === 'se', t, st.ans, cam);
-  town.update(clock, s);
+  if (st.phase === 'dev') {
+    camera(t, 'dev'); s = DEV.state(t, st.lab); hoverBaton(s, t);
+    const v = DEV.view(t, st.lab), l = st.lab.test.at(-1);
+    if (v.key !== st.lastIdx) {
+      st.lastIdx = v.key;
+      if (v.title) show(v.title, v.sub, '', v.who); else $('say').classList.remove('on');
+      if (v.kind) (v.kind === 'rebar' || v.kind === 'thick' ? audio.ding : audio.hmm)();
+      if (v.key === 'q' || v.kind) drawLab();
+    }
+    const crackAt = l ? (DEV.judge(l).startsWith('crack') ? l.t + 1.2 : Infinity) : DEV.CRACK;   // ひびの音
+    if (t >= crackAt && t < crackAt + 0.5 && !st.fired.has(crackAt)) { st.fired.add(crackAt); audio.crack(6, 0.8); }
+    $('lab').classList.toggle('on', !!v.panel); $('lab').classList.toggle('busy', !!v.busy); $('take').classList.toggle('on', !!v.take); $('take').textContent = '次のバトンを受けとる';
+    document.body.classList.add('relay', 'day');
+  }
   audio.set(s);
-  outline.render(town.scene, cam);
+  if (st.phase === 'dev' || (st.phase === 'next' && st.job === 3)) { dev.update(st.phase === 'dev' ? t : st.leave, st.lab, s); outline.render(dev.scene, cam); }
+  else {
+    if (st.phase === 'next' && st.job === 2) se.update(true, st.leave, st.ans, cam); else se.update(st.phase === 'se', t, st.ans, cam);
+    town.update(clock, s); outline.render(town.scene, cam);
+  }
   requestAnimationFrame(frame);
 }
 
 // ---------- 撮影・確認用（?at=storm&skip=9 など） ----------
 const at = q.get('at');
 if (at === 'storm') go('storm', +(q.get('skip') ?? 0));
-else if (at === 'next') { if (q.get('job') === '2') st.ans.ok = [6, 12, 18]; receive(+(q.get('job') ?? 1), +(q.get('skip') ?? 0)); }
+else if (at === 'next') { if (q.get('job') === '2') st.ans.ok = [6, 12, 18]; if (q.get('job') === '3') { st.lab = { set: [{ t: 15, th: 1, re: 1 }], test: [{ t: 16, th: 1, re: 1 }] }; } receive(+(q.get('job') ?? 1), +(q.get('skip') ?? 0)); }
 else if (at === 'se') { go('se', +(q.get('skip') ?? 0)); const n = (k) => (q.get(k) ?? '').split(',').filter(Boolean).map(Number); st.ans = { ok: n('ok'), miss: n('miss').map((t, i) => ({ q: n('ok').filter((x) => x < t).length, t })) }; }   // ok=6,12（伝わった時刻） miss=5（伝わらなかった時刻）
+else if (at === 'dev') { go('dev', +(q.get('skip') ?? 0)); for (const x of (q.get('test') ?? '').split(',').filter(Boolean)) { const [t, th, re] = x.split('-').map(Number); st.lab.set.push({ t: t - 1, th, re }); st.lab.test.push({ t, th, re }); } drawLab(); }   // test=16-1-0,21-1-1（時刻-壁-鉄筋）
 else go('intro');
 window.__app = { state: () => ({ phase: st.phase, t: local() }), info: renderer.info };
 requestAnimationFrame(frame);

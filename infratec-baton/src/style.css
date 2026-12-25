@@ -70,6 +70,27 @@ body[data-phase="intro"] #say, body[data-phase="next"] #say { opacity: 0; transi
 .card:hover { background: #000; color: #fff; }
 .card:disabled { background: #e6e6e6; color: #888; border-color: #bbb; cursor: default; }
 
+/* 試験室：箱の形を変える */
+/* 地を真っ白（不透明）にすると、うしろの絵の一部が白く抜ける環境があるので、ほんの少し透かす */
+#lab { position: absolute; left: 48px; bottom: 48px; width: 440px; padding: 16px; background: rgba(255,255,255,0.97); border: 1px solid #000; display: grid; gap: 8px; opacity: 0; visibility: hidden; transform: translateY(8px); transition: opacity .3s, transform .3s, visibility 0s .3s; }
+#lab.on { opacity: 1; visibility: visible; transform: none; transition: opacity .5s, transform .5s; }
+#lab p { margin: 0 0 8px; font-size: 13px; font-weight: 700; justify-self: start; background: #000; color: #fff; padding: 0 8px; line-height: 24px; }
+.set { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; }
+.seg { grid-column: 2 / 4; display: grid; grid-template-columns: repeat(3, 1fr); }
+.seg .btn { padding: 0; margin-left: -1px; }
+.seg .btn[aria-pressed="true"] { background: #000; color: #fff; }
+.meter { position: relative; height: 8px; background: #e2e2e2; }
+.meter i { position: absolute; inset: 0; background: #000; transform-origin: left; transform: scaleX(0.5); transition: transform .35s cubic-bezier(.2,.7,.2,1), background-color .2s; }
+.meter em { position: absolute; left: 80%; top: -8px; bottom: -8px; width: 2px; background: #e2452c; }
+.meter.over i { background: #e2452c; }
+#weightText { width: 120px; font-size: 12px; font-weight: 700; }
+#runTest { margin-top: 8px; }
+#lab.busy .btn { pointer-events: none; background: #e6e6e6; color: #888; border-color: #bbb; }
+/* 場所が変わる時に、一度白くとばす */
+#cut { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+#cut.on { animation: cut 1.1s ease-out both; }
+@keyframes cut { from { opacity: 1; } to { opacity: 0; } }
+
 #take { position: absolute; left: 48px; bottom: 48px; opacity: 0; visibility: hidden; transition: opacity .5s; }
 #take.on { opacity: 1; visibility: visible; }
 body[data-phase="intro"] #take, body[data-phase="next"] #take { opacity: 0; visibility: hidden; }
@@ -98,6 +119,7 @@ body.relay #say { top: 136px; }
   body.day.cont #veil { background: linear-gradient(0deg, rgba(255,255,255,0.95) 0, rgba(255,255,255,0.86) 40%, rgba(255,255,255,0) 62%); }
   #cards { left: 16px; right: 16px; bottom: 24px; width: auto; }
   .card { min-height: 64px; font-size: 14px; }
+  #lab { left: 16px; right: 16px; bottom: 16px; width: auto; }
   h1 { font-size: 64px; }
   h1.mid { font-size: 28px; }
   .body { font-size: 13px; line-height: 1.9; margin-bottom: 16px; }

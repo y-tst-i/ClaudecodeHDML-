@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { toon, noOutline } from './toon.js';
 import { smooth, clamp01, CROSS, RX0, RX1, RFLOOR, AZ0, AZ1, PAL } from './town.js';
+import { boxPoints, boxGeo, makeTruck } from './box.js';
 
 // 1つ目の仕事「技術営業」：雨上がりの朝、建設コンサルタントと町の役所に、直し方を提案する。
 // 絵は「場面が始まってからの時間 t」と「いつ、どのカードを選んだか a」だけで決まる。
@@ -25,10 +26,10 @@ export const QS = [
       { t: '重くて大きいので、|運ぶ道とクレーンの場所を、|先に決めておきます。', ok: 1, re: '「先に言ってくれて、\n助かるよ。」', sub: '大変な所を伝えて、準備までするのが提案。' },
     ] },
 ];
-const Q0 = 4.6, REACT = 4.2, SHEET = 4.8, ACID = 5.0;
+const Q0 = 4.6, REACT = 4.2, SHEET = 4.8, THIN = 6.0;
 export const qStart = (a, i) => (i === 0 ? Q0 : a.ok[i - 1] + REACT);
 const endAt = (a) => (a.ok.length === 3 ? a.ok[2] + REACT : Infinity);
-export const batonAt = (a) => endAt(a) + SHEET + ACID;
+export const batonAt = (a) => endAt(a) + SHEET + THIN;
 
 // いま出す文字とカード
 export function view(t, a) {
@@ -36,8 +37,8 @@ export function view(t, a) {
   if (t < 0.6) return { key: '-' };
   if (n === 0 && t < Q0) return { key: 'i', title: '朝、雨が上がった。', sub: '町の役所の人と、建設コンサルタントが待っている。' };
   const e = t - endAt(a);
-  if (e >= SHEET + ACID) return { key: 'e3', title: 'その水にも強い製品が、\n何年も前から\n準備されていた。', sub: '次のバトンは、開発へ。', take: e > SHEET + ACID + 0.8 };
-  if (e >= SHEET) return { key: 'e2', who: CONSUL, title: '「ここは、温泉の町。\n水がコンクリートを\n傷めるんです。」', sub: '酸の強い温泉水には、ふつうのコンクリートは弱い。' };
+  if (e >= SHEET + THIN) return { key: 'e3', title: 'そこに置ける箱を、\nずっと前から\n考えていた人がいる。', sub: '次のバトンは、開発へ。', take: e > SHEET + THIN + 0.8 };
+  if (e >= SHEET) return { key: 'e2', who: CONSUL, title: '「道のすぐ下に\n置く箱ですね。\n重さは大丈夫？」', sub: '上の土がうすいほど、車の重さがじかにかかる。' };
   if (e >= 0) return { key: 'e1', title: '工事の設計図に、\n製品が入った。', sub: '工場でつくる箱の形の製品で、直すことに決まった。' };
   const i = n < 3 && t >= qStart(a, n) ? n : n - 1, Q = QS[i];
   if (i < n) { const c = Q.cards.find((x) => x.ok); return { key: 'ok' + i, who: Q.who, title: c.re, sub: c.sub }; }
@@ -52,7 +53,7 @@ export function state(t, a) {
   return {
     night: 1, day, flash: 0, rain: 0.45 * (1 - smooth(0, 2.4, t)), level: 0.7 * (1 - smooth(0.3, 4, t)), crack: 1, fall: 60,
     flood: 4.8 * (1 - smooth(0.2, 4.2, t)), stopCars: true, carBack: 2.4 * smooth(0, 2.4, t),
-    acid: a.ok.length === 3 ? smooth(0, 1.6, e) : 0, pad: 0.05, baton: a.ok.length === 3 ? smooth(ACID - 0.2, ACID + 1.2, e) : 0, batonTint: 1,
+    pad: 0.05, baton: a.ok.length === 3 ? smooth(THIN - 0.2, THIN + 1.2, e) : 0, batonTint: 1,
   };
 }
 
@@ -64,7 +65,7 @@ export function camParams(t, a, aspect) {
 }
 
 // ---------- 立体 ----------
-function label(txt, dark) {
+export function label(txt, dark) {
   const c = document.createElement('canvas'), g = c.getContext('2d'), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const font = '700 44px "Noto Sans JP", sans-serif', w = 32 + txt.length * 44; c.width = w; c.height = 72;
   const draw = () => { g.fillStyle = dark ? '#000' : '#fff'; g.fillRect(0, 0, w, 72); g.fillStyle = dark ? '#fff' : '#000'; g.font = font; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText(txt, w / 2, 38); tex.needsUpdate = true; };
@@ -72,7 +73,7 @@ function label(txt, dark) {
   const s = new THREE.Sprite(noOutline(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true })));
   s.scale.set((w / 72) * 0.2, 0.2, 1); s.renderOrder = 20; return s;
 }
-function person({ coat, pants, helmet, skin = '#f3cdae' }) {
+export function person({ coat, pants, helmet, skin = '#f3cdae' }) {
   const g = new THREE.Group(), add = (geo, col, p, parent = g) => { const m = new THREE.Mesh(geo, toon({ color: col })); m.position.set(...p); m.castShadow = true; parent.add(m); return m; };
   for (const x of [-0.042, 0.042]) add(new THREE.CapsuleGeometry(0.036, 0.16, 4, 12), pants, [x, 0.115, 0]);
   add(new THREE.CylinderGeometry(0.068, 0.1, 0.24, 20), coat, [0, 0.34, 0]); add(new THREE.SphereGeometry(0.068, 20, 12), coat, [0, 0.46, 0]);
@@ -104,8 +105,10 @@ function paper() {
     // 製品：箱の形と、その上の道路
     p.clearRect(0, 0, W, H);
     p.fillStyle = '#97a0aa'; p.fillRect(332, 300, 536, 28);
-    p.fillStyle = PAL.c; p.fillRect(338, 332, 524, 352); p.clearRect(398, 392, 404, 232); p.fillStyle = '#cfeaf6'; p.fillRect(398, 540, 404, 84);
-    p.strokeStyle = '#0b5f86'; p.lineWidth = 8; p.strokeRect(338, 332, 524, 352); p.strokeRect(398, 392, 404, 232);
+    p.fillStyle = PAL.c; p.fillRect(338, 332, 524, 352);
+    const inner = () => { p.beginPath(); [[438, 392], [762, 392], [802, 432], [802, 584], [762, 624], [438, 624], [398, 584], [398, 432]].forEach((q, i) => p[i ? 'lineTo' : 'moveTo'](...q)); p.closePath(); };
+    p.save(); inner(); p.clip(); p.clearRect(398, 392, 404, 232); p.fillStyle = '#cfeaf6'; p.fillRect(398, 540, 404, 84); p.restore();
+    p.strokeStyle = '#0b5f86'; p.lineWidth = 8; p.strokeRect(338, 332, 524, 352); inner(); p.stroke();
     tb.needsUpdate = tp.needsUpdate = true;
   };
   draw(); document.fonts?.load('900 52px "Noto Sans JP"', '工事の設計図').then(draw, () => {});
@@ -128,23 +131,19 @@ export function createSe(scene) {
   // ---------- 提案する製品（青い線の箱） ----------
   const W = RX1 - RX0, H = -RFLOOR, L = AZ1 - AZ0, T = 0.12, line = noOutline(new THREE.MeshBasicMaterial({ color: '#0a86c4', depthTest: false, transparent: true }));
   const box = new THREE.Group(); root.add(box);
-  const segs = [];
-  for (const [w, y0, y1] of [[W / 2, 0, H], [W / 2 - T, T, H - T]]) {
-    const c = [[-w, y0], [w, y0], [w, y1], [-w, y1]];
-    for (let i = 0; i < 4; i++) { const [x0, a0] = c[i], [x1, a1] = c[(i + 1) % 4]; for (const z of [L / 2, -L / 2]) segs.push([[x0, a0, z], [x1, a1, z]]); segs.push([[x0, a0, L / 2], [x0, a0, -L / 2]]); }
-  }
+  // 実物と同じ形：内側の四すみは斜め。3つの箱を、奥へつないである
+  const segs = [], NU = 3, pts = boxPoints(W, H, T, 0.1), zs = Array.from({ length: NU + 1 }, (_, i) => L / 2 - (i * L) / NU);
+  for (const c of [pts.outer, pts.inner]) c.forEach(([x0, a0], i) => { const [x1, a1] = c[(i + 1) % c.length]; for (const z of zs) segs.push([[x0, a0, z], [x1, a1, z]]); segs.push([[x0, a0, L / 2], [x0, a0, -L / 2]]); });
   const bar = new THREE.BoxGeometry(1, 1, 1), edges = new THREE.InstancedMesh(bar, line, segs.length); edges.frustumCulled = false; edges.renderOrder = 12; box.add(edges);
-  const sh = new THREE.Shape([[-W / 2, 0], [W / 2, 0], [W / 2, H], [-W / 2, H]].map((p) => new THREE.Vector2(...p)));
-  sh.holes.push(new THREE.Path([[-W / 2 + T, T], [-W / 2 + T, H - T], [W / 2 - T, H - T], [W / 2 - T, T]].map((p) => new THREE.Vector2(...p))));
   const fillMat = noOutline(new THREE.MeshBasicMaterial({ color: '#7fd3f2', transparent: true, opacity: 0, depthTest: false }));
-  const fill = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: L, bevelEnabled: false }).translate(0, 0, -L / 2), fillMat); fill.renderOrder = 11; box.add(fill);
+  const fill = new THREE.Mesh(boxGeo(W, H, T, 0.1, L), fillMat); fill.renderOrder = 11; box.add(fill);
   // 寸法線（図面）と、上を通る重いトラック（計算）
   const dims = [[[-W / 2, -0.14, L / 2], [W / 2, -0.14, L / 2]], [[-W / 2, -0.2, L / 2], [-W / 2, -0.08, L / 2]], [[W / 2, -0.2, L / 2], [W / 2, -0.08, L / 2]], [[W / 2 + 0.14, 0, L / 2], [W / 2 + 0.14, H, L / 2]], [[W / 2 + 0.08, 0, L / 2], [W / 2 + 0.2, 0, L / 2]], [[W / 2 + 0.08, H, L / 2], [W / 2 + 0.2, H, L / 2]]];
   const dimMat = noOutline(new THREE.MeshBasicMaterial({ color: '#26344a', depthTest: false, transparent: true })), dim = new THREE.InstancedMesh(bar, dimMat, dims.length); dim.frustumCulled = false; dim.renderOrder = 13; box.add(dim);
-  const truck = new THREE.Group(); box.add(truck);
-  for (const [w, h, d, x, y, c] of [[0.62, 0.3, 0.4, -0.14, 0.27, '#f2f2ee'], [0.24, 0.26, 0.38, 0.32, 0.23, PAL.r], [0.06, 0.12, 0.34, 0.42, 0.28, '#2d3a4a'], [0.86, 0.05, 0.36, 0, 0.1, '#3b4048']]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), toon({ color: c })); m.position.set(x, y, 0); m.castShadow = true; truck.add(m); }
-  for (const x of [-0.32, -0.14, 0.3]) for (const z of [-0.17, 0.17]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.07, 18).rotateX(Math.PI / 2), toon({ color: '#23262b' })); m.position.set(x, 0.07, z); truck.add(m); }
+  const truck = makeTruck(PAL.r); box.add(truck);
   truck.traverse((m) => { if (m.isMesh) { m.material.transparent = true; m.renderOrder = 14; } });   // 青い箱の上に描く
+  // 車の重さの矢印
+  const push = new THREE.InstancedMesh(new THREE.ConeGeometry(0.075, 0.2, 18).rotateX(Math.PI), noOutline(new THREE.MeshBasicMaterial({ color: '#e2452c', depthTest: false, transparent: true })), 5); push.frustumCulled = false; push.renderOrder = 14; box.add(push);
   // 運ぶ道（点線）と、クレーンの場所
   const NR = 16, route = new THREE.InstancedMesh(bar, noOutline(new THREE.MeshBasicMaterial({ color: '#0a86c4' })), NR); route.frustumCulled = false; root.add(route);
   const CX = 4.1, crane = [[[CX, 0, 1], [CX, 1.5, 1]], [[CX + 0.5, 1.28, 1], [CROSS.x, 2.2, 1]], [[CROSS.x, 2.2, 1], [CROSS.x, 0, 1]], [[CX - 0.32, 0.04, 0.68], [CX + 0.32, 0.04, 0.68]], [[CX - 0.32, 0.04, 1.32], [CX + 0.32, 0.04, 1.32]], [[CX - 0.32, 0.04, 0.68], [CX - 0.32, 0.04, 1.32]], [[CX + 0.32, 0.04, 0.68], [CX + 0.32, 0.04, 1.32]]];
@@ -182,9 +181,11 @@ export function createSe(scene) {
       segs.forEach((s, i) => stroke(edges, i, s, clamp01(p1 * 1.8 - (i / segs.length) * 0.8), 0.028)); edges.instanceMatrix.needsUpdate = true;
       fillMat.opacity = 0.12 * p1 + 0.34 * p2 + 0.14 * p3;
       const d = p2 * (1 - p3); dim.visible = d > 0.01; dimMat.opacity = d; dims.forEach((s, i) => stroke(dim, i, s, p2, 0.02)); dim.instanceMatrix.needsUpdate = true;
-// トラックが左から来て、箱のまん中で止まる（重さで、ほんの少し沈む）
-      const tk = k2 < 0 ? 0 : 1 - (1 - clamp01((k2 - 0.5) / 1.6)) ** 3, ts = smooth(0.4, 0.7, k2) * (1 - smooth(0.2, 0.7, k3));
-      truck.visible = ts > 0.01; truck.scale.setScalar(Math.max(1e-3, ts * 1.25)); truck.position.set(-1.1 + 1.1 * tk, H + 0.01 - 0.012 * Math.sin(Math.min(k2, 6) * 9) * Math.exp(-Math.max(0, k2 - 1.6) * 2) * tk, 0.3);
+      // トラックが左から来て、箱のまん中で止まる（重さで、ほんの少し沈む）
+      const e2 = e - SHEET, again = e2 > 0.5, kt = again ? e2 - 0.5 : k2 - 0.5, tk = k2 < 0 ? 0 : 1 - (1 - clamp01(kt / 1.6)) ** 3, ts = again ? smooth(-0.1, 0.2, kt) * (1 - smooth(THIN - 1.2, THIN - 0.7, kt)) : smooth(0.4, 0.7, k2) * (1 - smooth(0.2, 0.7, k3));   // 最後にもう一度、埋めた箱の上を通る
+      truck.visible = ts > 0.01; truck.scale.setScalar(Math.max(1e-3, ts * 1.25)); truck.position.set(-1.1 + 1.1 * tk, H + 0.01 - 0.012 * Math.sin(Math.min(kt + 0.5, 6) * 9) * Math.exp(-Math.max(0, kt - 1.1) * 2) * tk, 0.3);
+      const w = again ? smooth(1.0, 1.7, kt) * (1 - smooth(THIN - 1.2, THIN - 0.7, kt)) : 0; push.visible = w > 0.01;
+      if (push.visible) for (let i = 0; i < 5; i++) { o.quaternion.identity(); o.position.set((i - 2) * 0.24, H - 0.3 + 0.03 * Math.sin(t * 7 + i), L / 2 + 0.03); o.scale.setScalar(w); o.updateMatrix(); push.setMatrixAt(i, o.matrix); push.instanceMatrix.needsUpdate = true; }
     }
     const r = k3 < 0 ? 0 : clamp01(k3 / 1.2);
     route.visible = cr.visible = r > 0;

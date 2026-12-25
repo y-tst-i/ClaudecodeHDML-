@@ -28,7 +28,18 @@ for (let i = 0; i < 3; i++) {
 }
 await page.waitForSelector('#take.on'); await say('次のバトンが出た'); await page.click('#take');
 await page.waitForSelector('#cont.on'); await say('開発の手前まで来た');
-await page.click('#goJob'); await page.waitForFunction(() => window.__app.state().phase === 'se' && window.__app.state().t < 3); console.log('技術営業をもう一度、ができた');
+// 開発：細いひび → 重すぎ → 正解（厚い壁）。もう1つの正解（鉄筋）は、あとで別に確かめる
+await page.click('#goJob');
+const pick = (key, name) => page.locator(`#lab.on [data-key="${key}"] button`, { hasText: new RegExp(`^${name}$`) }).click();
+const test = async (word) => { await page.click('#runTest'); await page.waitForFunction((w) => document.querySelector('#sayTitle').textContent.includes(w), word); await say('試験：' + word); };
+await page.waitForSelector('#lab.on:not(.busy)');
+await pick('th', '厚い'); await test('細いひび');
+await pick('th', 'とても厚い'); await page.waitForFunction(() => document.querySelector('#weightText').textContent.includes('運べない')); await test('重すぎる');
+await pick('th', '厚い'); await pick('re', '多い'); await test('厚い壁で');
+await page.waitForSelector('#take.on'); await say('次のバトンが出た'); await page.click('#take');
+await page.waitForSelector('#cont.on'); await say('営業の手前まで来た');
+await page.click('#goJob'); await page.waitForFunction(() => window.__app.state().phase === 'dev' && window.__app.state().t < 3); console.log('開発をもう一度、ができた');
+await page.goto(`http://localhost:${server.address().port}/?at=dev&skip=14`); await page.waitForSelector('#lab.on:not(.busy)'); await pick('re', 'とても多い'); await test('鉄筋で');
 await page.goto(`http://localhost:${server.address().port}/?at=next&job=2`); await page.waitForSelector('#cont.on');
 await page.click('#again'); await page.waitForFunction(() => window.__app.state().phase === 'storm' && window.__app.state().t > 1); console.log('はじめからに戻れた');
 console.log(errs.length ? 'エラー: ' + errs.join(' / ') : 'エラーなし'); if (errs.length) process.exitCode = 1;

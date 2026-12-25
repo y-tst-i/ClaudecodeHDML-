@@ -12,6 +12,7 @@
 </head>
 <body data-phase="intro">
   <div id="stage"></div>
+  <div id="cut"></div>
   <div id="ui">
     <div id="veil"></div>
     <header id="bar">
@@ -40,6 +41,14 @@
     <button id="take" class="btn primary" type="button">最初のバトンを受けとる</button>
 
     <div id="cards"><p>どう答える？</p><button class="card" type="button"></button><button class="card" type="button"></button></div>
+
+    <div id="lab">
+      <p>箱を、どう変える？</p>
+      <div class="set"><b>壁の厚さ</b><div class="seg" data-key="th"></div></div>
+      <div class="set"><b>鉄筋の量</b><div class="seg" data-key="re"></div></div>
+      <div class="set"><b>箱の重さ</b><div class="meter"><i id="weight"></i><em></em></div><span id="weightText"></span></div>
+      <button id="runTest" class="btn primary" type="button">トラックを通す</button>
+    </div>
 
     <section id="cont" class="panel">
       <p class="kicker" id="contKicker"></p>

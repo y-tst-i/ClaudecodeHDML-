@@ -20,7 +20,9 @@ const ALL = {
     ['baton', '?at=storm&skip=19', 20.5], ['next', '?at=next', 2.2],
     ['se0', '?at=se&skip=2.6', 3.4], ['se1', '?at=se&skip=5.6', 6.2], ['se1ng', '?at=se&skip=7&miss=6.6', 7.6], ['se1ok', '?at=se&skip=8&ok=6.6', 9.4],
     ['se2ok', '?at=se&skip=14&ok=6.6,12.6', 15.4], ['se2', '?at=se&skip=11&ok=6.6', 12], ['se3ok', '?at=se&skip=21&ok=6.6,12.6,18.6', 21.8], ['sesheet', '?at=se&skip=25&ok=6.6,12.6,18.6', 25.6],
-    ['seacid', '?at=se&skip=30&ok=6.6,12.6,18.6', 30.8], ['sebaton', '?at=se&skip=35&ok=6.6,12.6,18.6', 35.6], ['next2', '?at=next&job=2', 2.2],
+    ['sethin', '?at=se&skip=30&ok=6.6,12.6,18.6', 31.2], ['sebaton', '?at=se&skip=36&ok=6.6,12.6,18.6', 36.6], ['next2', '?at=next&job=2', 2.2],
+    ['dev0', '?at=dev&skip=2', 3.5], ['devdeep', '?at=dev&skip=6', 7.0], ['devthin', '?at=dev&skip=12', 13.4], ['devask', '?at=dev&skip=15', 15.5], ['devng', '?at=dev&skip=18&test=16-1-0', 19.2], ['devheavy', '?at=dev&skip=18&test=16-2-1', 19.6],
+    ['devrun', '?at=dev&skip=17&test=16-1-1', 17.9], ['devok', '?at=dev&skip=19&test=16-1-1', 19.7], ['devtwo', '?at=dev&skip=26&test=16-1-1', 26.6], ['devbaton', '?at=dev&skip=31&test=16-1-1', 31.6], ['next3', '?at=next&job=3', 2.2],
   ],
   draft: [['intro', '', 2.5]],
 };

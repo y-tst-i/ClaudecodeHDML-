@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createBaton } from './baton.js';
 import { toon, water, skyPlane, puff, glow, noOutline } from './toon.js';
 import { lift } from './paint.js';
 
@@ -232,7 +233,7 @@ export function createTown(paint) {
   const beams = [0, 1].map(() => { const s = new THREE.SpotLight('#fff0d0', 0, 6, 0.5, 0.5, 1.4); world.add(s, s.target); return s; });
 
   // ---------- 湯けむり ----------
-  const SPOTS = [[inn.x - 0.6, inn.h, inn.z], [inn.x + 0.7, inn.h, inn.z + 0.2], [5.6, 0.6, -5.2], [-6.6, 0.5, 4.6], [1.7, -0.4, 2.6], [2.5, -0.4, 3.6], [1.9, -0.4, 4.8]];   // うしろの3つは水路（温泉水の話の時だけ）
+  const SPOTS = [[inn.x - 0.6, inn.h, inn.z], [inn.x + 0.7, inn.h, inn.z + 0.2], [5.6, 0.6, -5.2], [-6.6, 0.5, 4.6]];
   const NP = SPOTS.length * 7;
   const pGeo = new THREE.BufferGeometry(); const pPos = new Float32Array(NP * 3), pSize = new Float32Array(NP), pA = new Float32Array(NP);
   pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3)); pGeo.setAttribute('aSize', new THREE.BufferAttribute(pSize, 1)); pGeo.setAttribute('aAlpha', new THREE.BufferAttribute(pA, 1));
@@ -252,21 +253,7 @@ export function createTown(paint) {
   const debris = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), conc, ND); debris.frustumCulled = false; debris.castShadow = true; world.add(debris);
 
   // ---------- バトン（依頼が形になったもの）：水色→黄緑の筒に、白い口金 ----------
-  const baton = new THREE.Group(); scene.add(baton);
-  const [bc, bg] = canvas(256, 8);
-  { const gr = bg.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, PAL.c); gr.addColorStop(1, PAL.g); bg.fillStyle = gr; bg.fillRect(0, 0, 256, 8); }
-  const bt = new THREE.CanvasTexture(bc); bt.colorSpace = THREE.SRGBColorSpace;
-  // 次の仕事へ渡るたびに色が変わる（0：水色→黄緑 / 1：水色→黄）
-  const bts = [bt, [PAL.c, PAL.y]].map((x) => { if (x === bt) return bt; const [c, g] = canvas(256, 8), gr = g.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, x[0]); gr.addColorStop(1, x[1]); g.fillStyle = gr; g.fillRect(0, 0, 256, 8); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; });
-  const batonMat = toon({ map: bt, emissive: '#ffffff', emissiveMap: bt, emissiveIntensity: 0.35, transparent: true });
-  const bm = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1.6, 40, 1, false).rotateZ(Math.PI / 2), batonMat);
-  { const p = bm.geometry.attributes.position, uv = bm.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) + 0.8) / 1.6, 0.5); }
-  baton.add(bm);
-  const capMat = toon({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.25, transparent: true });
-  for (const sx of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.16, 40).rotateZ(Math.PI / 2), capMat); c.position.x = sx * 0.78; baton.add(c); }
-  const batonGlow = glow('#bff3ff', 3.2); baton.add(batonGlow);
-  baton.traverse((m) => { m.renderOrder = 15; });   // 提案の青い線より手前に描く
-  baton.visible = false;
+  const baton = createBaton(); scene.add(baton.group);
 
   const o = new THREE.Object3D(), m4 = new THREE.Matrix4(), v3 = new THREE.Vector3(), q4 = new THREE.Quaternion(), s3 = new THREE.Vector3();
   const LIGHT = new THREE.Color();
@@ -288,7 +275,6 @@ export function createTown(paint) {
     rainMat.color.copy(lerpC('#ffffff', '#cfe0ff', n));
     // 水
     river.material.uniforms.uTime.value = t; flood.material.uniforms.uTime.value = t; pit.material.uniforms.uTime.value = t;
-    const acid = s.acid ?? 0; river.material.uniforms.uDeep.value.copy(lerpC('#1f86c9', '#4aa58c', acid)); river.material.uniforms.uMid.value.copy(lerpC('#47b7ea', '#8fd0ae', acid));
     river.material.uniforms.uSpeed.value = 0.5 + s.level * 1.4;
     river.position.y = -0.42 + s.level * 0.34;
     flood.material.uniforms.uMask.value.z = s.flood; flood.visible = s.flood > 0.01;
@@ -334,7 +320,7 @@ export function createTown(paint) {
     for (let i = 0; i < NP; i++) {
       const sp = SPOTS[Math.floor(i / 7)], k = i % 7, life = 4.2, a = (((t + k * (life / 7) + i * 0.37) / life) % 1);
       pPos[i * 3] = sp[0] + Math.sin(a * 5 + i) * 0.15 + a * 0.35; pPos[i * 3 + 1] = sp[1] + a * 1.6; pPos[i * 3 + 2] = sp[2] + Math.cos(a * 4 + i) * 0.1;
-      pSize[i] = (0.35 + a * 0.9) * (i >= 28 ? 0.38 : 1); pA[i] = Math.sin(Math.PI * a) * (1 - s.rain * 0.7) * (i >= 28 ? acid * 0.45 : 1);
+      pSize[i] = 0.35 + a * 0.9; pA[i] = Math.sin(Math.PI * a) * (1 - s.rain * 0.7);
     }
     pGeo.attributes.position.needsUpdate = pGeo.attributes.aSize.needsUpdate = pGeo.attributes.aAlpha.needsUpdate = true;
     // 雨
@@ -360,13 +346,7 @@ export function createTown(paint) {
       o.updateMatrix(); debris.setMatrixAt(i, o.matrix);
     });
     debris.instanceMatrix.needsUpdate = true;
-    // バトン
-    baton.visible = s.baton > 0.001;
-    if (baton.visible) {
-      batonMat.map = batonMat.emissiveMap = bts[s.batonTint ?? 0];
-      batonMat.opacity = capMat.opacity = s.baton; batonGlow.material.opacity = 0.55 * s.baton * (1 - 0.75 * day);
-      baton.position.copy(s.batonPos); baton.quaternion.copy(s.batonQuat); baton.scale.setScalar(s.batonScale);
-    }
+    baton.update(s, day);
   }
-  return { scene, update, baton, sky, center: new THREE.Vector3(0, -0.4, 0) };
+  return { scene, update, sky, center: new THREE.Vector3(0, -0.4, 0) };
 }
