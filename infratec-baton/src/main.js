@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createTown, smooth, clamp01, CROSS, PAL } from './town.js';
-import { GRAIN, PSCALE } from './grain.js';
+import { PSCALE } from './toon.js';
+import { OutlineEffect } from 'three/examples/jsm/effects/OutlineEffect.js';
 import { audio } from './audio.js';
 import logoUrl from './assets/logo.svg';
 
@@ -12,7 +13,10 @@ for (const img of document.querySelectorAll('img.logo')) img.src = logoUrl;
 
 // ---------- 描画の準備 ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.outputColorSpace = THREE.LinearSRGBColorSpace;   // 色はシェーダーの中で sRGB にしている
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+// アニメの背景風：輪郭線を引く
+const outline = new OutlineEffect(renderer, { defaultThickness: 0.006, defaultColor: [0.14, 0.15, 0.2], defaultAlpha: 1 });
 $('stage').appendChild(renderer.domElement);
 const town = createTown();
 const cam = new THREE.PerspectiveCamera(32, 1, 1, 300);
@@ -21,8 +25,8 @@ function resize() {
   const w = innerWidth, h = innerHeight, pr = Math.min(2, devicePixelRatio || 1);
   renderer.setPixelRatio(pr); renderer.setSize(w, h);
   cam.aspect = w / h; cam.updateProjectionMatrix();
-  GRAIN.value = pr;
   PSCALE.value = (h * pr) / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2));
+  town.sky.material.uniforms.uAspect.value = w / h;
 }
 addEventListener('resize', resize); resize();
 
@@ -51,17 +55,16 @@ function stormState(t) {
   const rain = smooth(0, 2.6, t) * (1 - 0.55 * smooth(T.split, T.req + 2, t));
   const level = smooth(T.rise, T.crack + 0.6, t) * (1 - 0.3 * smooth(T.fall + 1, T.fall + 3, t));
   return {
-    rain, level,
+    night: smooth(0, 3.5, t), flash: 0, rain, level,
     crack: smooth(T.crack + 0.3, T.fall - 0.1, t),
     fall: t >= T.fall ? t - T.fall : -1,
     flood: t >= T.flood ? 0.4 + 4.4 * ease((t - T.flood) / 5) : 0,
     stopCars: t >= T.fall,
-    decoShow: 1 - 0.9 * smooth(0, 3, t) + 0.9 * smooth(T.baton - 0.8, T.baton + 1.4, t),
     pad: 0.06 * smooth(T.baton, T.baton + 2, t),
     baton: smooth(T.baton - 0.4, T.baton + 1.2, t),
   };
 }
-const INTRO = { rain: 0, level: 0.08, crack: 0, fall: -1, flood: 0, stopCars: false, decoShow: 1, pad: 0.07, baton: 0 };
+const INTRO = { night: 0, flash: 0, rain: 0, level: 0.08, crack: 0, fall: -1, flood: 0, stopCars: false, pad: 0.07, baton: 0 };
 
 // ---------- カメラ ----------
 const V = new THREE.Vector3(), TGT = new THREE.Vector3(), FWD = new THREE.Vector3();
@@ -117,7 +120,6 @@ addEventListener('pointermove', (e) => { if (drag) st.yaw = THREE.MathUtils.clam
 addEventListener('pointerup', () => { drag = null; });
 
 // ---------- 毎フレーム ----------
-const BG0 = new THREE.Color('#ffffff'), BG1 = new THREE.Color('#d6dce1'), BG = new THREE.Color();
 const BQ = new THREE.Quaternion(), BQ2 = new THREE.Quaternion(), E = new THREE.Euler();
 function hoverBaton(s, t) {
   s.batonPos = new THREE.Vector3(CROSS.x, 2.2 + Math.sin(t * 1.6) * 0.15, CROSS.z);
@@ -141,8 +143,9 @@ function frame() {
     once('crack', T.crack + 0.3, () => audio.crack(7, T.fall - T.crack - 0.5));
     once('crash', T.fall, () => audio.crash());
     for (const f of FLASH) if (t > f) flash += Math.exp(-(t - f) * 7) * (0.7 + 0.3 * Math.sin((t - f) * 60));
+    s.flash = clamp01(flash);
   } else if (st.phase === 'next') {
-    const k = stormState(30);
+    const k = stormState(30); k.night = 1; k.flash = 0;
     s = { ...k, baton: 1 };
     // バトンが手前（カメラ）へ飛んでくる
     const e = ease(t / 1.1);
@@ -160,9 +163,7 @@ function frame() {
   if (st.phase === 'intro') camera(clock, 'intro');
   town.update(clock, s);
   audio.set(s);
-  BG.copy(BG0).lerp(BG1, s.rain * 0.9).lerp(BG0, clamp01(flash));
-  town.scene.background.copy(BG);
-  renderer.render(town.scene, cam);
+  outline.render(town.scene, cam);
   requestAnimationFrame(frame);
 }
 

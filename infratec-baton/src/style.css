@@ -15,7 +15,10 @@ html, body { margin: 0; height: 100%; background: #fff; color: var(--ink); font-
 .btn.ghost:hover { background: transparent; color: #888; }
 
 #bar { position: absolute; top: 0; left: 0; right: 0; height: 64px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; }
-#bar .logo { height: 24px; width: auto; display: block; }
+/* ロゴは白い板の上に置く（暗い空の上でも、会社の決まりどおり） */
+#bar .logo { height: 24px; width: auto; display: block; background: #fff; padding: 8px; box-sizing: content-box; margin-left: -8px; }
+#sound { background: #fff; padding: 0 8px; }
+#sound:hover { background: #fff; }
 
 /* はじめの画面 */
 .panel { position: absolute; left: 48px; bottom: 48px; width: 480px; opacity: 0; visibility: hidden; transform: translateY(8px); transition: opacity .5s, transform .5s, visibility 0s .5s; }
@@ -29,6 +32,11 @@ h1.mid { font-size: 40px; line-height: 1.3; }
 /* 文字の下だけ、白くぼかして町を薄める */
 #veil { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(255,255,255,0.92) 0, rgba(255,255,255,0.75) 32%, rgba(255,255,255,0) 52%); opacity: 0; transition: opacity .6s; }
 body[data-phase="intro"] #veil, body.cont #veil { opacity: 1; }
+/* 夜の場面：文字の下を夜の色でぼかし、文字は白に */
+body.cont #veil { background: linear-gradient(90deg, rgba(10,16,30,0.9) 0, rgba(10,16,30,0.7) 34%, rgba(10,16,30,0) 56%); }
+#cont { color: #fff; }
+#cont .btn { background: transparent; border-color: #fff; color: #fff; }
+#cont .btn:hover { background: #fff; color: #000; }
 
 /* 場面の文字 */
 #say { position: absolute; left: 48px; top: 96px; max-width: 560px; opacity: 0; transform: translateY(8px); }
@@ -47,12 +55,12 @@ body:not([data-phase="storm"]) #take { opacity: 0; visibility: hidden; }
 /* 6つの仕事のリレー（上の帯） */
 #relay { position: absolute; top: 64px; left: 48px; right: 48px; margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; opacity: 0; transition: opacity .6s; }
 body.relay #relay, body[data-phase="next"] #relay { opacity: 1; }
-#relay::before { content: ""; position: absolute; left: -48px; right: -48px; top: -64px; bottom: -32px; background: linear-gradient(#fff 72%, rgba(255,255,255,0)); z-index: -1; }
-#relay i { display: block; height: 4px; background: #e6e6e6; position: relative; overflow: hidden; }
+#relay::before { content: ""; position: absolute; left: -48px; right: -48px; top: -64px; bottom: -32px; background: linear-gradient(rgba(10,16,30,0.88) 70%, rgba(10,16,30,0)); z-index: -1; }
+#relay i { display: block; height: 4px; background: rgba(255,255,255,0.25); position: relative; overflow: hidden; }
 #relay i::after { content: ""; position: absolute; inset: 0; background: var(--c); transform: scaleX(0); transform-origin: left; transition: transform .8s cubic-bezier(.2,.7,.2,1); }
-#relay span { display: block; margin-top: 8px; font-size: 12px; font-weight: 700; color: #999; letter-spacing: 0; white-space: nowrap; }
+#relay span { display: block; margin-top: 8px; font-size: 12px; font-weight: 700; color: rgba(255,255,255,0.55); letter-spacing: 0; white-space: nowrap; }
 body[data-phase="next"] #relay li:first-child i::after { transform: none; }
-body[data-phase="next"] #relay li:first-child span { color: var(--ink); }
+body[data-phase="next"] #relay li:first-child span { color: #fff; }
 body.relay #say { top: 136px; }
 
 @media (max-width: 720px) {
@@ -60,6 +68,7 @@ body.relay #say { top: 136px; }
   #bar .logo { height: 20px; }
   .panel { left: 24px; right: 24px; bottom: 32px; width: auto; }
   #veil { background: linear-gradient(0deg, rgba(255,255,255,0.95) 0, rgba(255,255,255,0.85) 40%, rgba(255,255,255,0) 62%); }
+  body.cont #veil { background: linear-gradient(0deg, rgba(10,16,30,0.92) 0, rgba(10,16,30,0.8) 40%, rgba(10,16,30,0) 62%); }
   h1 { font-size: 64px; }
   h1.mid { font-size: 28px; }
   .body { font-size: 13px; line-height: 1.9; margin-bottom: 16px; }
