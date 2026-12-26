@@ -218,8 +218,8 @@ body.day #relay .chip { background: #000; color: #fff; }
 body.review #relay li { pointer-events: auto; cursor: pointer; }
 body.relay #say { top: 136px; }
 
-/* PC：図面は右に大きく */
-@media (min-width: 721px) { #chk { left: auto; right: 48px; top: 136px; bottom: 32px; width: min(680px, calc(100vw - 520px)); grid-template-rows: auto minmax(0, 1fr); } #rules { position: absolute; right: calc(100% + 24px); bottom: -1px; width: 352px; padding: 16px; background: rgba(255,255,255,0.97); border: 1px solid #000; } }
+/* PC：図面は右に大きく（縦長のタブレットは、スマホと同じ下に出す） */
+@media (min-width: 721px) and (min-aspect-ratio: 1/1) { #chk { left: auto; right: 48px; top: 136px; bottom: 32px; width: min(680px, calc(100vw - 520px)); grid-template-rows: auto minmax(0, 1fr); } #rules { position: absolute; right: calc(100% + 24px); bottom: -1px; width: 400px; padding: 16px; background: rgba(255,255,255,0.97); border: 1px solid #000; } }
 /* 低い画面（ノートPCのブラウザは、中の高さが 580〜730 ほど）：文字と余白をつめて、文と操作の箱を上下に収める */
 @media (min-width: 721px) and (max-height: 760px) {
   #bar { height: 56px; } #relay { top: 56px; } #say { top: 80px; } body.relay #say { top: 120px; }
