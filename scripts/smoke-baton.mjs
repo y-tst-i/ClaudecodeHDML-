@@ -11,7 +11,7 @@ const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromi
 const page = await browser.newPage({ viewport: view });
 page.setDefaultTimeout(90000);
 await page.addInitScript(() => { const p = performance.now.bind(performance); performance.now = () => p() * 3; });
-const errs = []; page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
+const errs = [], outside = []; page.on('request', (r) => { if (!r.url().startsWith('http://localhost') && !/^(blob|data):/.test(r.url())) outside.push(r.url()); }); page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
 const say = async (msg) => console.log(msg, JSON.stringify(await page.evaluate(() => ({ ...window.__app.state(), 文字: document.querySelector('#sayTitle').textContent }))));
 const url = `http://localhost:${server.address().port}/`, part = process.argv[3] ?? 'abcd';
 // ほしい物が出るまで、文をタップで進める（ボタンと、画面の何もない所を、かわるがわる）
@@ -20,33 +20,43 @@ const until = async (sel) => {
   for (const end = Date.now() + 90000; ;) {
     if (await page.locator(sel).first().isVisible()) return;
     if (Date.now() > end) throw new Error('出てこない: ' + sel);
+    if (await page.locator('#memo.on:not(.fly) #memoOk').isVisible()) await page.locator('#memoOk').click({ timeout: 2000 }).catch(() => {});   // 仕事メモは、もらって先へ
     if (await page.locator('#next.on').isVisible()) { if (taps++ % 2) await page.mouse.click(view.width * 0.72, view.height * 0.55); else await page.locator('#next').click({ timeout: 2000 }).catch(() => {}); }
     await page.waitForTimeout(120);
   }
 };
 if (part.includes('a')) {
-  await page.goto(url);
-  await page.waitForFunction(() => window.__app);
+  // はじめ：タップするまで待つ → 3人に話を聞く → 最初のバトン
+  await page.goto(url); await page.waitForFunction(() => window.__app); if (await page.locator('#resume').isVisible()) throw new Error('はじめてなのに「続きから」が出た');
   await page.click('#startSound');
   await page.waitForFunction(() => window.__app.state().wait); await page.waitForTimeout(1500); const t0 = await page.evaluate(() => window.__app.state().t); if (t0 > 3.61) throw new Error('タップを待たずに進んだ: ' + t0); await say('タップするまで、待っている');
-  await until('#take.on'); await page.click('#take');
-  await until('#cont.on'); await say('技術営業のバトンを受けとった');
-  await page.click('#goJob');
+  for (const name of ['子ども', '旅館の人', 'おばあさん']) { const m = page.locator('.mark.on:not(.wait)', { hasText: name }); await until('.mark.on:not(.wait)'); await page.waitForTimeout(500); await m.click(); await page.waitForFunction((n) => document.querySelector('#sayWho').textContent === n, name); await say(name + 'の話を聞いた'); }
+  await until('#take.on'); await page.click('#take'); await until('#cont.on'); await say('技術営業のバトンを受けとった'); await page.click('#goJob');
+  // 技術営業：合わない製品 → 合う製品 → 3つの質問（まちがい → 正しい）→ 設計図にはめる
+  await until('#goods.on'); await page.locator('#goods .card', { hasText: '擁壁' }).click(); await page.waitForFunction(() => document.querySelector('#sayTitle').textContent.includes('土は止まる')); await say('擁壁を選んだ');
+  if (await page.locator('#goods .card', { hasText: '擁壁' }).isEnabled()) throw new Error('合わなかった製品を、もう一度押せる'); await page.locator('#goods .card', { hasText: 'ボックスカルバート' }).click(); await say('ボックスカルバートを選んだ');
   const OK = ['工場で完成させて', '重いトラック', '重くて大きい'];
   for (let i = 0; i < 3; i++) {
     const right = page.locator('#cards.on .card', { hasText: OK[i] }), wrong = page.locator('#cards.on .card').filter({ hasNotText: OK[i] });
-    await until('#cards.on'); await right.waitFor();
-    await wrong.click(); await page.waitForFunction(() => document.querySelector('#cards .card:disabled')); await say(`${i + 1}問目：伝わらなかった`);
-    await right.click(); await page.waitForFunction(() => !document.querySelector('#cards').classList.contains('on')); await say(`${i + 1}問目：伝わった`);
+    await until(`#cards.on .card:has-text("${OK[i].slice(0, 5)}")`); await wrong.first().click(); await page.waitForTimeout(400); await right.click(); await say(`${i + 1}問目に答えた`); await page.waitForTimeout(400);
   }
-  await until('#take.on'); await say('次のバトンが出た'); await page.click('#take');
-  await until('#cont.on'); await say('開発の手前まで来た');
+  await until('#hint.on:has-text("上へ動かす")'); const y = view.height * 0.7, move = async (dy) => { await page.mouse.move(view.width * 0.6, y); await page.mouse.down(); await page.mouse.move(view.width * 0.6, y - dy, { steps: 5 }); await page.mouse.up(); };
+  await move(30); const half = await page.evaluate(() => window.__app.state().put); if (!(half > 0.05 && half < 0.9)) throw new Error('製品が、指についてこない: ' + half); await say('とちゅうまで動かした'); await move(260); await page.waitForFunction(() => window.__app.state().put === 1); await say('設計図にはまった');
+  // 仕事メモ：もらう → 上の帯から読み返す（その間、場面は止まる）
+  await until('#take.on'); await page.click('#take'); await page.locator('#memo.on').waitFor(); await page.waitForTimeout(600); await page.screenshot({ path: `out/probe/baton-memo-${process.argv[2] ?? 'phone'}.png` });
+  if ((await page.textContent('#memoName')) !== '技術営業') throw new Error('ちがう仕事のメモ'); await page.click('#memoOk'); await page.locator('#cont.on').waitFor(); await say('メモをもらって、開発の手前まで来た');
+  await page.locator('#relay .chip').first().click(); await page.locator('#memo.on.read').waitFor(); await page.click('#memoOk'); await page.waitForFunction(() => !document.querySelector('#memo').classList.contains('on')); console.log('メモを読み返せた');
+  // 閉じて、もう一度開く → 続きから
+  await page.goto(url); await page.locator('#resume').waitFor(); const label = await page.textContent('#resume'); if (!label.includes('開発')) throw new Error('続きの場所がちがう: ' + label); await page.click('#resume'); await until('#cont.on'); await page.click('#goJob'); await page.waitForFunction(() => window.__app.state().phase === 'mix'); console.log(label + ' で、開発から始まった');
   await page.goto(url + '?at=next&job=2'); await until('#cont.on');
   await page.click('#again'); await page.waitForFunction(() => window.__app.state().phase === 'storm' && window.__app.state().t > 1); console.log('はじめからに戻れた');
 }
 if (part.includes('b')) {
-  // 開発：細いひび → 重すぎ → 正解（厚い壁）。もう1つの正解（鉄筋）は、あとで別に確かめる
+  // 開発の前半：まぜ方。弱い → 流れない → 高い → 正解
   await page.goto(url + '?at=next&job=2'); await until('#cont.on'); await page.click('#goJob');
+  const mix = async (w, c, word) => { await until('#mix.on:not(.busy)'); for (const [k, n] of [['w', w], ['c', c]]) await page.locator(`#mix [data-key="${k}"] button`, { hasText: n }).click(); await page.click('#runMix'); await page.waitForFunction((x) => document.querySelector('#sayTitle').textContent.includes(x), word); await say(`水${w}、セメント${c}`); };
+  await mix('多め', '少なめ', '耐えられない'); await mix('少なめ', '中くらい', '流れない'); await mix('中くらい', '多め', '高すぎる'); await mix('中くらい', '中くらい', '高くない');
+  // 開発の後半：細いひび → 重すぎ → 正解（厚い壁）。もう1つの正解（鉄筋）は、あとで別に確かめる
   const pick = (key, name) => page.locator(`#lab.on [data-key="${key}"] button`, { hasText: new RegExp(`^${name}$`) }).click();
   const test = async (word) => { await page.click('#runTest'); await page.waitForFunction((w) => document.querySelector('#sayTitle').textContent.includes(w), word); await say('試験：' + word); };
   await until('#lab.on:not(.busy)');
@@ -64,6 +74,9 @@ if (part.includes('b')) {
   await page.mouse.move(view.width / 2, view.height * 0.8); await page.mouse.down(); await page.mouse.move(view.width / 2 + 4, view.height * 0.73, { steps: 3 }); await page.mouse.up(); const half = await page.evaluate(() => window.__app.state().pull); if (!(half > 0.05 && half < 0.97)) throw new Error('とちゅうで止まらない: ' + half); await say('とちゅうで指をはなした');
   await page.mouse.move(view.width / 2, view.height * 0.95); await page.mouse.down(); await page.mouse.move(view.width / 2 + 60, view.height * 0.1, { steps: 8 }); await page.mouse.up();
   await page.waitForFunction(() => window.__app.state().pull === 1); await say('奥まで引けた');
+  // 営業の後半：3か所に連絡して、届ける時間を決める（8時 → 13時 → 10時）
+  await until('#deli.on .line button'); for (const name of ['学校', 'クレーン', '工場']) { await page.waitForTimeout(400); await page.locator('#lines .line', { hasText: name }).locator('button').click(); await page.waitForFunction((n) => document.querySelector('#sayWho').textContent === n, name); await say(name + 'に連絡した'); }
+  for (const [h, word] of [[8, '子どもが'], [13, 'クレーンの時間が'], [10, '届けられる']]) { await until('#deli.ready:not(.busy)'); await page.locator('#hour').fill(String(h)); await page.click('#runTrip'); await page.waitForFunction((x) => document.querySelector('#sayTitle').textContent.includes(x), word); await say(`${h}時で手配した`); }
   await until('#take.on'); await say('次のバトンが出た'); await page.click('#take');
   await until('#cont.on'); await say('設計の手前まで来た');
   await page.goto(url + '?at=ei&skip=22&hear=11,14,17'); await until('#hint.on'); for (let i = 0; i < 13; i++) await page.keyboard.press('ArrowUp'); await page.waitForFunction(() => window.__app.state().pull === 1); console.log('キーボードでも引けた');
@@ -78,6 +91,9 @@ if (part.includes('c')) {
   const mid = await page.evaluate(() => window.__app.state().trace); if (!(mid > 0.35 && mid < 0.65)) throw new Error('なぞった量がおかしい: ' + mid); await say('半分なぞって、指をはなした');
   await page.mouse.down(); await go(2, 4); await page.mouse.up(); await page.waitForFunction(() => window.__app.state().trace === 1); await say('なぞり終えた');
   for (const [mm, word] of [['5mm', 'はみ出す'], ['15mm', 'すき間'], ['10mm', 'ぴったり']]) { await until('#fit.on:not(.busy)'); await page.locator('#fit button', { hasText: new RegExp(`^${mm}$`) }).click(); await page.waitForFunction((w) => document.querySelector('#sayTitle').textContent.includes(w), word); await say(mm + '：' + word); }
+  // 設計の後半：合っている所を押す → まちがいを3つ見つける
+  await until('#chk.on'); await page.locator('#sheet').click({ position: { x: 40, y: 40 } }); await page.waitForFunction(() => document.querySelector('#sayTitle').textContent.includes('そこは')); await say('合っている所を押した');
+  for (const [i, word] of [[2, '抜けていた'], [0, '1,990'], [1, 'つなぎ目']]) { await page.locator(`#sheet [data-i="${i}"]`).click(); await page.waitForFunction((x) => document.querySelector('#sayTitle').textContent.includes(x), word); await say('まちがいを見つけた'); }
   await until('#take.on'); await say('次のバトンが出た'); await page.click('#take');
   await until('#cont.on'); await say('製造管理の手前まで来た');
   // 製造管理：順番をまちがえる（工場が止まる）→ 直す → 3本そろう
@@ -86,26 +102,35 @@ if (part.includes('c')) {
   const runPlan = async (word) => { await page.click('#runPlan'); await page.waitForFunction(() => document.querySelector('#week').classList.contains('busy')); await page.waitForTimeout(500); await page.mouse.click(view.width * 0.72, view.height * 0.4); await page.waitForFunction((w) => document.querySelector('#sayTitle').textContent.includes(w), word); await say('工場を動かした：' + word); };
   await card('材料'); await card('1,990'); await card('鉄筋'); await card('2,000'); await card('2,000'); await runPlan('組めていない');
   await day(2); await day(4); await card('鉄筋'); await card('1,990'); await runPlan('直すことに');
-  await day(4); await day(6); await card('2,000'); await card('1,990'); await runPlan('そろった');
+  await day(4); await day(6); await card('2,000'); await card('1,990'); await page.click('#runPlan'); await page.waitForFunction(() => document.querySelector('#sayTitle').textContent.includes('いける')); await page.waitForFunction(() => window.__app.state().call !== null); await say('電話が鳴った');
+  // 予定が変わって、組み直す：2日目が、別の町の注文
+  await until('#week.on:not(.busy)'); if (await page.locator('#days button.fixed').count() !== 1 || !(await page.locator('#days button').nth(1).getAttribute('class')).includes('fixed')) throw new Error('うまる日が、2日目に変わっていない');
+  await card('材料'); await card('鉄筋'); await card('2,000'); await card('2,000'); await card('1,990'); await runPlan('そろった');
   await until('#take.on'); await say('次のバトンが出た'); await page.click('#take');
   await until('#cont.on'); await say('品質管理の手前まで来た');
-  await page.click('#goJob'); await page.waitForFunction(() => window.__app.state().phase === 'qc' && window.__app.state().t < 3); console.log('品質管理へ進めた');
+  await page.click('#goJob'); await page.waitForFunction(() => window.__app.state().phase === 'look' && window.__app.state().t < 3); console.log('品質管理へ進めた');
 }
 if (part.includes('d')) {
   // 品質管理：とちゅうではなす（割れない）→ 3つ割る → 明日は休む（考え直す）→ 明日も確かめる
-  await page.goto(url + '?at=next&job=6'); await until('#cont.on'); await page.click('#goJob'); const out = []; page.on('request', (r) => out.push(r.url()));
+  await page.goto(url + '?at=next&job=6'); await until('#cont.on'); await page.click('#goJob'); const out = []; page.on('request', (r) => { if (!/^(blob|data):/.test(r.url())) out.push(r.url()); });
   const S = () => page.evaluate(() => window.__app.state()), hold = async (sel) => { await until('#press.on'); const b = await page.locator(sel).boundingBox(); await page.mouse.move(b.x + b.width * 0.8, b.y + b.height * 0.5); await page.mouse.down(); };
+  // 前半：長さを測る（とちゅうではなす → 端まで）→ 3か所を見る
+  await until('#hint.on:has-text("メジャー")'); const drag = async (d) => { const x = view.width * 0.35, y = view.height * 0.6; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + d, y + 4, { steps: 5 }); await page.mouse.up(); };
+  await page.waitForTimeout(400); await drag(40); const tape = (await S()).tape; if (!(tape > 0.03 && tape < 0.9)) throw new Error('メジャーが、指についてこない: ' + tape); await say('とちゅうまで引いた'); await drag(view.width * 0.6); await drag(view.width * 0.6); await page.waitForFunction(() => document.querySelector('#sayTitle').textContent.includes('ぴったり')); await say('長さを測った');
+  for (const name of ['内側', '角', '表面']) { await until('.mark.on'); await page.waitForTimeout(300); const b = await page.locator('.mark.on', { hasText: name }).boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await page.waitForFunction((n) => [...document.querySelectorAll('.mark.heard')].some((x) => x.textContent.includes(n)), name); await say(name + 'を見た'); }
   await hold('#press'); await page.waitForTimeout(250); await page.mouse.up(); await page.waitForTimeout(300); if ((await S()).ends !== 0) throw new Error('はなしたのに、割れた'); await say('とちゅうではなした');
   for (let i = 1; i <= 3; i++) { await hold(i % 2 ? '#press' : 'canvas'); await page.waitForFunction((n) => window.__app.state().ends === n, i); await page.mouse.up(); await say(i + '個目が割れた'); }
   await until('#cards.on'); await page.locator('#cards .card', { hasText: '明日は休む' }).click(); await page.waitForFunction(() => document.querySelector('#sayTitle').textContent.includes('本当に')); await say('明日は休む、を選んだ');
   await page.locator('#cards .card', { hasText: '同じように' }).click(); await until('#take.on'); await say('最後のバトンが出た'); await page.click('#take'); await until('#cont.on'); await say('町へ行く手前'); await page.click('#goJob');
   // 終わり：最後の1本を入れる → バトンを選ぶ → 選び直す → はじめへ
   await until('#hint.on:has-text("引っぱる")'); await page.mouse.move(view.width / 2, view.height * 0.9); await page.mouse.down(); await page.mouse.move(view.width / 2 + 40, view.height * 0.1, { steps: 8 }); await page.mouse.up();
-  await page.waitForFunction(() => window.__app.state().done !== null); await say('最後の1本が入った');
+  await page.waitForFunction(() => window.__app.state().done !== null, null, { timeout: 15000 }).catch(async () => { throw new Error('最後の箱が入らない: ' + JSON.stringify(await page.evaluate(() => ({ ...window.__app.state(), under: document.elementFromPoint(innerWidth / 2, innerHeight * 0.9)?.id, hint: document.querySelector('#hint').textContent, memo: document.querySelector('#memo').className })))); }); await say('最後の1本が入った');
+  for (const name of ['子ども', '旅館の人', 'おばあさん']) { const m = page.locator('.mark.on:not(.wait)', { hasText: name }); await until('.mark.on:not(.wait)'); await page.waitForTimeout(500); await m.click(); await page.waitForFunction((n) => document.querySelector('#sayWho').textContent === n, name); await say(name + 'に、もう一度聞いた'); }
   await until('#choose.on'); await say('6つのバトンが並んだ'); await page.locator('#picks button', { hasText: '設計' }).click(); await until('#end.on'); await page.waitForTimeout(500); await page.screenshot({ path: `out/probe/baton-end-${process.argv[2] ?? 'phone'}.png` }); await say('設計を選んだ');
   await page.click('#other'); await until('#choose.on'); await page.locator('#picks button', { hasText: '開発' }).click(); await until('#end.on'); await say('開発を選び直した');
-  const sent = out.filter((u) => !/^(blob|data):|^https:\/\/fonts\.(gstatic|googleapis)\.com\//.test(u)); /* 書体の読み込みだけは除く */ if (sent.length) throw new Error('外へ送っている: ' + sent.join(' ')); console.log('選んだバトンは、どこにも送っていない');
+  if (out.length) throw new Error('通信している: ' + out.join(' ')); console.log('選んだバトンは、どこにも送っていない');
   await page.click('#restart'); await page.waitForFunction(() => window.__app.state().phase === 'intro'); console.log('はじめに戻れた');
 }
+if (outside.length) errs.push('外から読み込んでいる: ' + outside.join(' '));
 console.log(errs.length ? 'エラー: ' + errs.join(' / ') : 'エラーなし'); if (errs.length) process.exitCode = 1;
 await browser.close(); server.close();

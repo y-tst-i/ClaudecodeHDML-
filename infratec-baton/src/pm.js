@@ -7,13 +7,13 @@ import { createBaton } from './baton.js';
 
 // 5つ目の仕事「製造管理」：6日間の予定表に仕事をならべて、工場を動かす。
 // 絵は「場面が始まってからの時間 t」と a だけで決まる。
-//   a = { plan: [6日ぶんの札（空きは null）], run: [{ t: 動かした時刻, plan }] }
+//   a = { plan: [6日ぶんの札（空きは null）], run: [{ t: 動かした時刻, plan }], call: 電話が鳴った時刻 | null }
 
-export const BUSY = 2;   // 3日目は、別の町の注文でうまっている
+// 別の町の注文でうまっている日：はじめは3日目、電話のあとは2日目
 // 札：num は使える枚数。long / short は、流す箱の長さ
 export const CARDS = { mat: { a: '材料を', b: '頼む', num: 1 }, bar: { a: '鉄筋を', b: '組む', num: 1 }, long: { a: '型に流す', b: '2,000', num: 2 }, short: { a: '型に流す', b: '1,990', num: 1 }, other: { a: '別の', b: '注文', num: 0 } };
-export const emptyPlan = () => Array.from({ length: 6 }, (_, i) => (i === BUSY ? 'other' : null));
-const ASK = 10.0, I1 = 4.8, DAY = 2.1, DONE = 4.4, KEY = 5.0;
+export const emptyPlan = (busy = 2) => Array.from({ length: 6 }, (_, i) => (i === busy ? 'other' : null));
+const ASK = 10.0, I1 = 4.8, DAY = 2.1, DONE = 4.4, KEY = 5.0, RING = 3.4, TALK = 5.2;
 
 // 予定表を先頭から見て、工場が止まる日と理由をさがす
 export function judge(plan) {
@@ -29,10 +29,12 @@ export function judge(plan) {
 const last = (a) => a.run.at(-1);
 const endOf = (r) => { const j = judge(r.plan); return r.t + (j.why ? j.day * DAY + 1.1 : 6 * DAY); };   // 工場が止まる（または全部終わる）時刻
 const okAt = (a) => { const r = last(a); return r && !judge(r.plan).why ? endOf(r) : Infinity; };
-export const planning = (t, a) => t >= ASK && okAt(a) === Infinity && (!last(a) || t >= endOf(last(a)));
+// 動かすボタン：はじめて正しく組めた時は、動かす前に電話が鳴る
+export function start(t, a) { if (a.call === null && !judge(a.plan).why) { a.call = t; a.plan = emptyPlan(1); return 'call'; } a.run.push({ t, plan: [...a.plan] }); return 'run'; }
+export const planning = (t, a) => t >= ASK && (a.call === null || t >= a.call + RING + TALK || (last(a) && last(a).t > a.call)) && okAt(a) === Infinity && (!last(a) || t >= endOf(last(a)));
 export const skipTo = (t, a) => (last(a) && t < endOf(last(a)) ? endOf(last(a)) : 0);   // 工場が動いている間のタップは、終わりまで早送り
 export const today = (t, a) => { const r = last(a); return r && t < endOf(r) ? Math.min(5, Math.floor((t - r.t) / DAY)) : -1; };
-export const stops = (a) => [I1, ASK, ...(okAt(a) < Infinity ? [okAt(a) + DONE, okAt(a) + DONE + KEY] : [])];
+export const stops = (a) => [I1, ASK, ...(a.call === null ? [] : [a.call + RING, a.call + RING + TALK]), ...(okAt(a) < Infinity ? [okAt(a) + DONE, okAt(a) + DONE + KEY] : [])];
 
 const DO = { mat: ['材料が、届いた。', '鉄筋、砂、砂利、セメント。'], bar: ['鉄筋を、組んだ。', '3本ぶん、先に組んでおく。'], other: ['別の町の注文を、\nつくる日。', '工場は、いくつもの町の分を同時に進めている。'], long: ['型に流して、\n1本できた。', '固まったら、型から出す。'], short: ['型の長さを直して、\n最後の1本。', 'この1本だけ、1,990mm。'] };
 const NG = { mat: ['材料が、\nまだ届いていない。', '工場が止まった。先に頼んでおく物がある。'], bar: ['鉄筋が、\nまだ組めていない。', '型に流す前に、鉄筋を中に入れておく。'], mold: ['また型を、\n直すことに。', '長さのちがう1本は、いつ流すといい？'] };
@@ -42,14 +44,20 @@ export function view(t, a) {
   if (t < ASK) return { key: 'i1', title: '型は、1つ。\nつくれるのは、\n1日に1本。', sub: '流して、固まるのを待って、型から出す。' };
   const r = last(a), n = a.run.length, e = t - okAt(a);
   if (e >= DONE + KEY) return { key: 'e2', title: 'つくった箱は、\n出す前に確かめる。', sub: '次のバトンは、品質管理へ。', take: e > DONE + KEY + 0.8 };
-  if (e >= DONE) return { key: 'e1', title: '工場を動かすのは、\n計画。', sub: '人も、材料も、型も、計画どおりに動きだす。' };
+  if (e >= DONE) return { key: 'e1', title: '予定が変わっても、\n約束は守る。', sub: '営業と工場の間に立って、計画を組み直す仕事。' };
   if (e >= 0) return { key: 'e0', title: '3本、そろった。', sub: '約束の日に、間に合う。', good: 1 };
   if (r && t < endOf(r)) { const d = today(t, a), c = r.plan[d], j = judge(r.plan); if (d < j.day || !j.why) return { key: `d${n}-${d}`, who: `${d + 1}日目`, title: DO[c][0], sub: DO[c][1], panel: 1, busy: 1 }; return { key: `d${n}-${d}`, who: `${d + 1}日目`, title: '……。', sub: '工場の手が、止まった。', panel: 1, busy: 1 }; }
+  const c = a.call === null ? -1 : t - a.call;
+  if (c >= 0 && !(r && r.t > a.call)) {
+    if (c < RING) return { key: 'c0', title: 'これで、いける。', sub: 'そう思った時、電話が鳴った。', ring: 1 };
+    if (c < RING + TALK) return { key: 'c1', who: '営業からの電話', title: '「別の町の注文、\n1日早くできる？」', sub: 'むこうの町も、水路がこわれて困っている。' };
+    return { key: 'c2', title: '予定を、\n組み直す。', sub: '2日目が、別の町の注文になった。', panel: 1 };
+  }
   if (r) { const j = judge(r.plan); return { key: 'n' + n, who: `${j.day + 1}日目`, title: NG[j.why][0], sub: NG[j.why][1], panel: 1, bad: j.day }; }
   return { key: 'a', title: 'いつ、何をする？', sub: '札を押して、予定表にならべる。', panel: 1 };
 }
 export const BATON = new THREE.Vector3(0, 2.5, 1.2);
-export const state = (t, a) => ({ night: 0, day: 1, flash: 0, rain: 0, level: 0, flood: 0, pad: 0.05, baton: smooth(-0.2, 1.2, t - okAt(a) - DONE - KEY), batonTint: 5 });
+export const state = (t, a) => ({ night: 0, day: 1, flash: 0, rain: 0, level: 0, flood: 0, pad: 0.05, work: 1, baton: smooth(-0.2, 1.2, t - okAt(a) - DONE - KEY), batonTint: 5 });
 
 export function camParams(t, a, aspect) {
   const wide = aspect >= 0.8, tv = 0.5735, dist = Math.max(5.7 / (tv * aspect), 10.6), w = dist * tv * aspect, k = smooth(0, 3, t), low = smooth(ASK - 0.8, ASK + 0.4, t) * (1 - smooth(0, 1.2, t - okAt(a)));   // スマホ：予定表が出ている間は、絵を上へよける
@@ -68,6 +76,10 @@ export function createPm() {
   add(B(60, 0.7, 0.08), PAL.blue, [0, 0.35, -4.34]);
   const glass = noOutline(new THREE.MeshBasicMaterial({ color: '#a9d5ee' })); for (let i = -3; i <= 3; i++) { add(B(2.2, 1.3, 0.08), '#ffffff', [i * 2.7, 5.0, -4.32]); const w = new THREE.Mesh(B(2.0, 1.1, 0.1), glass); w.position.set(i * 2.7, 5.0, -4.3); scene.add(w); add(B(0.05, 1.1, 0.12), '#ffffff', [i * 2.7, 5.0, -4.28]); }
   for (const x of [-7.2, -3.6, 3.6, 7.2]) add(B(0.22, 7, 0.22), '#7d8a94', [x, 3.5, -4.1]);
+  for (let i = -5; i <= 5; i++) noOutline(add(B(0.02, 0.004, 16), '#a3a39d', [i * 2.2, 0.002, 4]).material); for (const z of [-1.2, 3.4, 5.8]) noOutline(add(B(30, 0.004, 0.02), '#a3a39d', [0, 0.002, z]).material);
+  // 手前の置き場（スマホの縦長の画面で、床の下半分に見える）：できあがった側溝と、鉄筋の束
+  const yard = new THREE.Group(); scene.add(yard); for (const [x, z] of [[1.25, 4.7], [1.25, 5.75]]) { add(B(1.3, 0.12, 0.8), '#b98d5a', [x, 0.08, z], yard); const m = add(boxGeo(0.5, 0.42, 0.08, 0.05, 1.05), '#cfccc3', [x, 0.14, z], yard); m.rotation.y = Math.PI / 2; }
+  for (let i = 0; i < 7; i++) add(new THREE.CylinderGeometry(0.035, 0.035, 1.9, 8).rotateX(Math.PI / 2), '#8a5a3c', [-1.45 + (i % 4) * 0.08 + (i > 3 ? 0.04 : 0), 0.13 + (i > 3 ? 0.07 : 0), 5.3], yard); for (const z of [4.7, 5.9]) add(B(0.6, 0.09, 0.1), '#b98d5a', [-1.32, 0.045, z], yard);
   for (const z of [1.15, -3.4]) noOutline(add(B(30, 0.012, 0.08), PAL.y, [0, 0.007, z]).material);
   const crane = new THREE.Group(); scene.add(crane); add(B(18, 0.24, 0.2), PAL.o, [0, 3.75, 0], crane); const troll = add(B(0.4, 0.2, 0.36), '#3b4048', [0, 3.58, 0], crane), wire = add(B(0.03, 1, 0.03), '#23262b', [0, 3, 0], crane);
   // ---------- 型：左右と手前の板が開く ----------
@@ -121,7 +133,7 @@ export function createPm() {
     // ---------- 灯と人 ----------
     const bad = halted && t < endOf(r) + 60, joy = t - okAt(a) >= 0 && t - okAt(a) < 2.2 ? Math.abs(Math.sin((t - okAt(a)) * 5.4)) * (1 - (t - okAt(a)) / 2.2) : 0;
     lampMat.color.set(bad ? (Math.sin(AMB.value * 9) > -0.2 ? '#ff3b20' : '#7a2418') : tr >= 0 ? '#3fbf5a' : '#5b626c');
-    PLACE.forEach(([p, x, z], i) => { const work = tr >= 0 && !halted && t < endOf(r) && i; p.g.position.y = 0.16 * joy; p.head.rotation.z = bad ? 0.3 * (i % 2 ? -1 : 1) : 0; p.head.rotation.x = 0.03 * Math.sin(AMB.value * 1.4 + i * 2); p.armR.rotation.set(-2.6 * joy - (work ? 1.1 + 0.5 * Math.sin(t * 9 + i) : 0), 0, 0.16); p.armL.rotation.set(-2.6 * joy - (work ? 1.1 - 0.5 * Math.sin(t * 9 + i) : 0), 0, -0.16); });
+    PLACE.forEach(([p, x, z], i) => { const work = tr >= 0 && !halted && t < endOf(r) && i; p.g.position.y = 0.16 * joy; p.head.rotation.z = bad ? 0.3 * (i % 2 ? -1 : 1) : 0; p.head.rotation.x = 0.03 * Math.sin(AMB.value * 1.4 + i * 2); const tel = !i && a.call !== null && t - a.call > 1 && t - a.call < RING + TALK ? 1 : 0; p.armR.rotation.set(-2.6 * joy - 2.45 * tel - (work ? 1.1 + 0.5 * Math.sin(t * 9 + i) : 0), 0, 0.16); p.armL.rotation.set(-2.6 * joy - (work ? 1.1 - 0.5 * Math.sin(t * 9 + i) : 0), 0, -0.16); });
     baton.update(s, 1);
   }
   return { scene, update };

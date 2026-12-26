@@ -29,7 +29,7 @@ const SAY = {
 export const stops = (a) => [DEEP, THIN, ASK, ...(okAt(a) < Infinity ? [okAt(a) + OKT, okAt(a) + OKT + TWO] : [])];
 export function view(t, a) {
   if (t < 0.7) return { key: '-' };
-  if (t < DEEP) return { key: 'i0', who: '総合技術研究所の試験室', title: 'この町の工事より、\nずっと前。', sub: '設計と開発がいる部署。新しい箱を、試している。' };
+  if (t < DEEP) return { key: 'i0', who: '総合技術研究所の試験室', title: '材料の次は、\n箱の形を試す。', sub: '本物の車を通して、どこまで耐えるかを見る。' };
   if (t < THIN) return { key: 'i1', title: '上の土が厚いと、\n重さが散る。', sub: '車の重さは、土の中で広がって、箱に届く。' };
   if (t < ASK) return { key: 'i2', title: '土がうすいと、\n重さがじかにかかる。', sub: '道のすぐ下に置く箱は、ここがむずかしい。' };
   const e = t - okAt(a), l = a.test.at(-1), run = l && t < l.t + RUN;

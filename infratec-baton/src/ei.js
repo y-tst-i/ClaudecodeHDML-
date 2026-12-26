@@ -19,6 +19,7 @@ export const MARKS = [
   { name: 'こわれた道', at: [2.35, 0.5, 0.6], title: '「みんな待ってる。\n早く、終わらせたい。」', sub: '人手も足りない。長い工事は、できない。' },
 ];
 const pullAt = (a) => (a.hear.length === 3 ? a.hear[2].t + REACT : Infinity);
+export const then = (t, a) => (a.done !== null && t >= a.done + FILL + YES + ORDER ? 'deli' : null);
 export const asking = (t, a) => t >= Q0 + 0.8 && a.hear.length < 3;
 export const pulling = (t, a) => a.done === null && t >= pullAt(a) + LOWER;
 
@@ -29,8 +30,7 @@ export function view(t, a) {
   if (t < HIRE) return { key: 'i0', title: '工事の設計図が、\nできあがった。', sub: '建設コンサルタントがまとめて、町の役所へ届ける。' };
   if (t < Q0) return { key: 'i1', title: '工事を受け持つ、\n建設会社が決まった。', sub: '町の役所が、工事を頼む会社を決める。' };
   const e = a.done === null ? -1 : t - a.done, p = pullAt(a), l = a.hear.at(-1), n = a.hear.length;
-  if (e >= FILL + YES + ORDER) return { key: 'e4', title: 'この現場に合う箱を、\nこれから設計する。', sub: '次のバトンは、設計へ。', take: e > FILL + YES + ORDER + 0.8 };
-  if (e >= FILL + YES) return { key: 'e3', title: '注文が、決まった。', sub: '運ぶ日も、道が空く時間に合わせて決める。' };
+  if (e >= FILL + YES) return { key: 'e3', title: '注文が、決まった。', sub: '聞いた困りごとが、そのまま注文書の条件になる。' };
   if (e >= FILL) return { key: 'e2', who: BUILDER, title: '「それなら、できる。\nお願いするよ。」', sub: '困りごとを聞いて、それに合う入れ方を提案した。' };
   if (e >= 0) return { key: 'e1', title: '奥まで、入った。', sub: '残りの箱も、同じようにすべらせる。' };
   if (t >= p) return { key: 'p', title: '手前に降ろして、\n奥へすべらせる。', sub: 'レールの中の鋼の球にのせると、重い箱も動く。', hint: t >= p + LOWER ? '箱を、奥へ引っぱる' : '' };
@@ -40,7 +40,7 @@ export function view(t, a) {
 
 export function state(t, a) {
   const e = a.done === null ? -99 : t - a.done - FILL - YES - ORDER;
-  return { night: 1, day: 1, dayOnly: true, flash: 0, rain: 0, level: 0, crack: 1, fall: 60, flood: 0, stopCars: true, carBack: 2.4, pad: 0.05, baton: smooth(-0.2, 1.2, e), batonTint: 3 };
+  return { night: 1, day: 1, bird: 1, dayOnly: true, flash: 0, rain: 0, level: 0, crack: 1, fall: 60, flood: 0, stopCars: true, carBack: 2.4, pad: 0.05, baton: smooth(-0.2, 1.2, e), batonTint: 3 };
 }
 
 // カメラ：こわれた道 → 町を見わたす → 水路の手前から奥を見る → 2人のいる所

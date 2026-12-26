@@ -8,17 +8,25 @@ import { createBaton } from './baton.js';
 
 // 終わり：箱が町に着き、最後の1本を入れると、水が流れて道がつながる。6つのバトンから1つを選ぶ。
 // 絵は「場面が始まってからの時間 t」と a だけで決まる。
-//   a = { pull: 箱を引いた量 0〜1, done: 奥まで入った時刻 | null, pick: { i, t } | null }
+//   a = { pull: 箱を引いた量 0〜1, done: 奥まで入った時刻 | null, hear: [{ i: だれ, t }], pick: { i, t } | null }
 
 export const JOBS = [
   { name: '技術営業', c: PAL.c, line: '町と製品のあいだを、言葉でつなぐ人。' }, { name: '開発', c: PAL.y, line: '次の町のための箱を、先に考えておく人。' }, { name: '営業', c: PAL.blue, line: '現場の困りごとに、答えを持っていく人。' },
   { name: '設計', c: PAL.g, line: '1本の線を、本物の町に変える人。' }, { name: '製造管理', c: PAL.o, line: '計画で、工場を動かす人。' }, { name: '品質管理', c: PAL.r, line: '毎日確かめて、町の安心を守る人。' },
 ];
 const I1 = 5.0, ASK = 11.0, FIT = 3.8, WATER = 5.0, ROAD = FIT + WATER, CARS = 5.6, STAY = 5.6;   // ぴったり入る → 水が流れる → 道がのる → 引いて町
-const endOf = (a) => (a.done === null ? Infinity : a.done + ROAD + CARS + STAY);
+// はじめに困っていた3人（storm.js の VOICES と同じ順）：立っている所と、道が戻ったあとの声
+export const VOICES = [
+  { name: '子ども', at: [1.3, 0, 1.6], title: '「学校に、\nまっすぐ行ける！」', sub: 'いつもの道が、戻ってきた。', pitch: 1.5 },
+  { name: '旅館の人', at: [2.12, 0, 1.45], title: '「今日からまた、\nお客さんが来るよ。」', sub: '道がつながると、町が動きだす。', pitch: 1.0 },
+  { name: 'おばあさん', at: [2.9, 0, 1.6], title: '「何かあっても、\nこれで安心ね。」', sub: '病院への道も、つながった。', pitch: 1.2 },
+];
+const hearAt = (a) => (a.done === null ? Infinity : a.done + ROAD + CARS), stayAt = (a) => (a.hear.length === 3 ? a.hear[2].t + 3.8 : Infinity);
+export const asking = (t, a) => t >= hearAt(a) + 0.6 && a.hear.length < 3 && (!a.hear.length || t > a.hear.at(-1).t + 0.6);
+const endOf = (a) => stayAt(a) + STAY;
 export const pulling = (t, a) => a.done === null && t >= ASK + 1.4;
 export const choosing = (t, a) => t >= endOf(a) + 0.8;
-export const stops = (a) => [I1, ASK, ...(a.done === null ? [] : [a.done + FIT, a.done + ROAD, a.done + ROAD + CARS, endOf(a)])];
+export const stops = (a) => [I1, ASK, ...(a.done === null ? [] : [a.done + FIT, a.done + ROAD, hearAt(a), ...(a.hear.length === 3 ? [stayAt(a), endOf(a)] : [])])];
 
 export function view(t, a) {
   if (t < 0.7) return { key: '-' };
@@ -29,12 +37,13 @@ export function view(t, a) {
   if (e < FIT) return { key: 'f', title: 'ぴったり、\n入った。', sub: '6つの仕事が、ここでつながった。', good: 1 };
   if (e < ROAD) return { key: 'w', title: '水が、\n流れだした。', sub: '雨の日も、この箱の中を通っていく。', good: 1 };
   if (e < ROAD + CARS) return { key: 'r', title: '道が、つながった。', sub: '水は下を流れ、車と人が上を通る。', good: 1 };
-  if (e < ROAD + CARS + STAY) return { key: 's', title: '見えなくなった箱が、\nこれから何十年も、\nこの町を支える。', sub: '気づく人は、ほとんどいない。それでも。' };
-  return a.pick ? { key: 'p' + a.pick.i + a.pick.t, who: JOBS[a.pick.i].name, title: 'このバトンを、\nあなたに。', sub: JOBS[a.pick.i].line, end: 1 } : { key: 'c', title: 'あなたは、\nどのバトンを\n持ちたい？', sub: '選んだバトンは、画面に出るだけです。', choose: 1 };
+  if (t < stayAt(a)) { const h = a.hear.at(-1), v = h && VOICES[h.i]; return h ? { key: 'v' + h.i, who: v.name, title: v.title, sub: v.sub, pitch: v.pitch } : { key: 'v', title: 'あの3人に、\nもう一度聞く。', sub: '大雨の夜に、困っていた人たち。', hint: '「！」の人をタップ' }; }
+  if (t < endOf(a)) return { key: 's', title: '見えなくなった箱が、\nこれから何十年も、\nこの町を支える。', sub: '気づく人は、ほとんどいない。それでも。' };
+  return a.pick ? { key: 'p' + a.pick.i + a.pick.t, who: JOBS[a.pick.i].name, title: 'このバトンを、\nあなたに。', sub: JOBS[a.pick.i].line, end: 1 } : { key: 'c', title: 'あなたは、\nどのバトンを\n持ちたい？', sub: '上の「メモ」で、6つの仕事を見くらべられる。', choose: 1 };
 }
 export function state(t, a) {
   const e = a.done === null ? -99 : t - a.done - ROAD, w = e + WATER;   // e：道がのる時から、w：水が流れだす時から
-  return { night: 1, day: 1, dayOnly: true, flash: 0, rain: 0, level: 0, crack: 0, fall: -1, flood: 0, front: w <= 0 ? -99 : w > 3.6 ? undefined : -S + (w / 3.6) * (2 * S + 1), lay: smooth(0.2, 1.3, e), stopCars: e < 1.8, carBack: 2.4, carGo: e < 1.8 ? undefined : e - 1.8, pad: 0.06, baton: 0 };
+  return { night: 1, day: 1, bird: 1, dayOnly: true, flash: 0, rain: 0, level: 0, crack: 0, fall: -1, flood: 0, front: w <= 0 ? -99 : w > 3.6 ? undefined : -S + (w / 3.6) * (2 * S + 1), lay: smooth(0.2, 1.3, e), stopCars: e < 1.8, carBack: 2.4, carGo: e < 1.8 ? undefined : e - 1.8, pad: 0.06, baton: 0 };
 }
 
 export function camParams(t, a, aspect) {
@@ -42,7 +51,8 @@ export function camParams(t, a, aspect) {
   const mk = (yaw, pitch, w, min, x, y, z, side) => { const dist = Math.max(w / W, min); return { yaw: yaw + sway, pitch, dist, x: wide ? x - dist * W * side : x, y, z }; };
   const A = mk(0.42, 0.5, 5.4, 9.0, 3.4, wide ? 0.7 : 0, 1.6, 0.15), C = mk(0.16, 0.66, 4.3, 8.4, 2.35, wide ? 0.6 : 0, 1.9, 0.18), D = mk(0.12, 0.36, 5.8, 8.8, wide ? 1.5 : 1.15, wide ? 0.6 : 0, 1.5, 0.16), E = mk(0.55, 0.62, 12, 17, 0.6, wide ? 0.6 : -1.6, 0.6, 0.12);
   let p = A; const mix = (q, k) => { p = Object.fromEntries(Object.keys(p).map((n) => [n, THREE.MathUtils.lerp(p[n], q[n], k)])); };
-  mix(C, smooth(I1 - 0.4, I1 + 1.4, t)); mix(D, smooth(FIT - 0.6, FIT + 0.8, e)); mix(E, smooth(ROAD + CARS - 0.4, ROAD + CARS + 4.2, e));
+  const V = mk(0.12, 0.28, 4.3, 7.6, 2.4, wide ? 0.6 : 0.15, 1.5, 0.16);   // 3人の声を聞く間は、近くに寄る
+  mix(C, smooth(I1 - 0.4, I1 + 1.4, t)); mix(D, smooth(FIT - 0.6, FIT + 0.8, e)); mix(V, smooth(-1.6, 0.4, t - hearAt(a))); mix(E, smooth(-0.4, 4.2, t - stayAt(a)));
   return p;
 }
 
@@ -60,6 +70,7 @@ export function createFin(scene) {
   // ---------- 人：6つの仕事の人と、町の人 ----------
   const crew = JOBS.map((j, i) => { const p = person({ coat: j.c, pants: '#2b3040', helmet: '#ffffff' }); p.g.scale.setScalar(1.3); p.g.position.set(-2.0 + i * 0.52, 0, 2.05); p.g.rotation.y = 0.9 - i * 0.08; root.add(p.g); return p; });
   const folk = [['#d96a7c', '#4a4640', 1.15], ['#6aa6b8', '#5b4a3c', 0.85], ['#e8c25a', '#3b4c6e', 0.8], ['#8a77b0', '#4a4640', 1.1]].map(([coat, pants, k]) => { const p = person({ coat, pants }); p.g.scale.setScalar(k); root.add(p.g); return p; });
+  const trio = [['#e8c25a', '#3b4c6e', 1.0], ['#8a3f4d', '#33343c', 1.3], ['#7a6aa0', '#4a4640', 1.15]].map(([coat, pants, k], i) => { const p = person({ coat, pants }); p.g.scale.setScalar(k); p.g.position.set(...VOICES[i].at); root.add(p.g); return p; });
   // ---------- 6つのバトン ----------
   const six = JOBS.map((j) => { const b = createBaton([[j.c, j.c]]); scene.add(b.group); return b; }), F = new THREE.Vector3(), R = new THREE.Vector3(), Q = new THREE.Quaternion(), EU = new THREE.Euler();
 
@@ -78,7 +89,8 @@ export function createFin(scene) {
     truck.position.set(lerp(9.5, 4.5, 1 - (1 - clamp01((t - 0.5) / 2.8)) ** 3) + 7 * clamp01((after - 0.2) / 2) ** 2, 0.01 * Math.abs(Math.sin(t * 22)) * (t < 3.2 ? 1 : 0), 1.35); truck.visible = after < 2.2;
     // 人：喜ぶ、町の人が橋をわたる
     crew.forEach((p, i) => { const k = after - 0.9 - i * 0.12, joy = k >= 0 && k < 3 ? Math.abs(Math.sin(k * 5.2)) * (1 - k / 3) : 0, fit = e >= 0 && e < 1.6 ? 0.6 * (1 - e / 1.6) : 0; p.g.position.y = 0.18 * joy; const up = Math.max(joy, fit); p.armL.rotation.set(-2.6 * up, 0, -0.16); p.armR.rotation.set(-2.6 * up, 0, 0.16); p.head.rotation.x = 0.03 * Math.sin(AMB.value * 1.4 + i * 1.7); });
-    folk.forEach((p, i) => { const go = after - 2.2 - i * 0.55; p.g.visible = go > 0; if (!p.g.visible) return; const dir = i % 2 ? -1 : 1, x = dir * (-1.6 + (go * 0.62) % 7.4) + (dir < 0 ? 3.6 : 0); p.g.position.set(x, 0.03 * Math.abs(Math.sin(go * 7 + i)), i % 2 ? 0.42 : 1.58); p.g.rotation.y = (dir * Math.PI) / 2; const s = 0.6 * Math.sin(go * 7 + i); p.armL.rotation.x = s; p.armR.rotation.x = -s; });
+    folk.forEach((p, i) => { const go = after - 2.2 - i * 0.55; p.g.visible = go > 0; if (!p.g.visible) return; const dir = i % 2 ? -1 : 1, x = dir * (-1.6 + (go * 0.62) % 7.4) + (dir < 0 ? 3.6 : 0); p.g.position.set(x, 0.03 * Math.abs(Math.sin(go * 7 + i)), i % 2 ? 0.34 : 0.52); p.g.rotation.y = (dir * Math.PI) / 2; const s = 0.6 * Math.sin(go * 7 + i); p.armL.rotation.x = s; p.armR.rotation.x = -s; });
+    trio.forEach((p, i) => { const k = t - hearAt(a) + 1.6 - i * 0.2, h = a.hear.find((x) => x.i === i), q = h ? t - h.t : -1, talk = q >= 0 && q < 2.4 ? 1 - q / 2.4 : 0; p.g.visible = k > 0; if (!p.g.visible) return; const go = 1 - smooth(0, 1.4, k), [x, , z] = VOICES[i].at; p.g.position.set(x + go * (i ? 2.0 : -1.8), 0.04 * go * Math.abs(Math.sin(k * 12)) + 0.2 * talk * Math.abs(Math.sin(q * 6)), z); p.g.rotation.y = go > 0.02 ? (i ? -1 : 1) * 1.5 : 0.15; p.armL.rotation.x = p.armR.rotation.x = -2.5 * talk; p.head.rotation.x = 0.03 * Math.sin(AMB.value * 1.4 + i * 1.3); });
     // 6つのバトン：画面の手前に、立ててならべる。選ぶと1本が前へ出る
     const c = t - endOf(a), show = smooth(0, 0.9, c), pk = a.pick ? smooth(0, 0.7, t - a.pick.t) : 0;
     six.forEach((b, i) => {

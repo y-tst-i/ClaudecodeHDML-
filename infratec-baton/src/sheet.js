@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import { noOutline } from './toon.js';
+import { AMB, noOutline } from './toon.js';
 import { PAL } from './town.js';
 
 // 画面の手前に出す紙。下の紙（base）と、あとからのせる物（top）の2枚で1組
+export const PUT = 0.36;   // はめる物を動かす長さ（紙の幅を1として）
+export const paperPx = (w, h) => (w / h >= 0.8 ? Math.min(w * 0.5, h * 0.98) : w * 0.88);
 const W = 1200, H = 860, FONT = '"Noto Sans JP", sans-serif';
 function sheet(title, drawBase, drawTop, chars) {
   const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
@@ -23,12 +25,13 @@ function sheet(title, drawBase, drawTop, chars) {
   grp.add(sh, b, q);
   const F = new THREE.Vector3();
   // show 0〜1：紙が下から出てくる、k 0〜1：上の物がのる
-  function place(show, k, cam) {
+  // put を渡すと、上の物は下の外から指で動かして、はめる（0〜1）
+  function place(show, k, cam, put) {
     grp.visible = show > 0.001; if (!grp.visible) return;
     const D = 4, vh = 2 * D * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2), vw = vh * cam.aspect, wide = cam.aspect >= 0.8, w = wide ? Math.min(vw * 0.5, vh * 0.98) : vw * 0.88;
     F.set(wide ? vw * 0.19 : 0, (wide ? -0.02 : -0.1) * vh - (1 - show) * vh * 0.9, -D).applyQuaternion(cam.quaternion);
     grp.position.copy(cam.position).add(F); grp.quaternion.copy(cam.quaternion); grp.rotateZ(-0.03 * show); grp.scale.setScalar(w);
-    q.material.opacity = k; q.position.set(0, 0.35 * (1 - k), 0.01);
+    q.material.opacity = k; q.position.set(0, put === undefined ? 0.35 * (1 - k) : -PUT * (1 - put) + (put > 0 ? 0 : 0.014 * Math.max(0, Math.sin(AMB.value * 4))), 0.01);
   }
   return { grp, place };
 }

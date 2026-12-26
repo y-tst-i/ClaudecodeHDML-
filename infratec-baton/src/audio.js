@@ -19,6 +19,23 @@ function bed(type, f, q, gain = 0) {
   return { g, flt };
 }
 
+// 朝の町の鳥：短い「ピピッ」を、間をあけて
+let birdAt = 0, birdN = 0;
+function bird(t) {
+  const base = 3100 + ((birdN * 5) % 4) * 320, n = 2 + (birdN % 3), pan = ac.createStereoPanner(); pan.pan.value = ((birdN * 3) % 5) / 2.5 - 0.8; pan.connect(master);
+  for (let i = 0; i < n; i++) {
+    const at = t + i * 0.13, o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(base * 0.86, at); o.frequency.exponentialRampToValueAtTime(base * (i % 2 ? 0.95 : 1.18), at + 0.07);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.028, at + 0.015); g.gain.exponentialRampToValueAtTime(0.0005, at + 0.1); o.connect(g).connect(pan); o.start(at); o.stop(at + 0.12);
+  }
+}
+
+// 工場の、遠くの金物の音：「カン、カン」を、間をあけて
+let clankAt = 0, clankN = 0;
+function clank(t, v) {
+  const base = 620 + ((clankN * 3) % 4) * 90, n = 1 + (clankN % 3), pan = ac.createStereoPanner(); pan.pan.value = ((clankN * 2) % 5) / 2.5 - 0.8; pan.connect(master);
+  for (let i = 0; i < n; i++) for (const [m, g0] of [[1, 0.03], [2.76, 0.016], [5.4, 0.007]]) { const at = t + i * 0.34, o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = base * m; g.gain.setValueAtTime(g0 * v, at); g.gain.exponentialRampToValueAtTime(0.0003, at + 0.42 / m ** 0.4); o.connect(g).connect(pan); o.start(at); o.stop(at + 0.45); }
+}
+
 export const audio = {
   get on() { return on; },
   start() {
@@ -30,6 +47,7 @@ export const audio = {
     beds.rain = bed('highpass', 900, 0.4);
     beds.rain2 = bed('bandpass', 3200, 0.6);
     beds.water = bed('lowpass', 260, 0.8);
+    beds.hum = bed('lowpass', 95, 1.2);   // 工場の機械の低いうなり
     beds.town = bed('bandpass', 520, 0.3);   // 町のざわめき（ごく小さく）
     // 町の時間の和音（ごく小さく、ゆっくり揺れる）
     beds.pad = ac.createGain(); beds.pad.gain.value = 0; beds.pad.connect(master);
@@ -53,6 +71,9 @@ export const audio = {
     beds.water.flt.frequency.setTargetAtTime(200 + 260 * s.level, t, 0.4);
     beds.town.g.gain.setTargetAtTime(0.02 * (1 - s.rain), t, 0.5);
     beds.pad.gain.setTargetAtTime(s.pad, t, 1.2);
+    beds.hum.g.gain.setTargetAtTime(0.42 * (s.work ?? 0), t, 0.6);
+    if (s.work > 0.3 && on && t > clankAt) { if (clankAt) clank(t, s.work); clankN++; clankAt = t + 1.9 + ((clankN * 7) % 5) * 0.8; }
+    if (s.bird > 0.6 && on && t > birdAt) { if (birdAt) bird(t); birdN++; birdAt = t + 2.4 + ((birdN * 7) % 5) * 0.9; }
   },
   // 雷：光ってから少し遅れて、低い音が長く響く
   thunder(delay = 0.35, size = 1) {
@@ -114,6 +135,19 @@ export const audio = {
       const g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.14, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
       o.connect(g).connect(master); o.start(t); o.stop(t + 0.4);
     });
+  },
+  // 人が話す時の「ぽぽぽ」。声の高さは人ごと（言葉の長さで、鳴る数が変わる）
+  talk(pitch = 1, len = 8) {
+    if (!ac || !on) return;
+    for (let i = 0; i < Math.min(9, Math.max(4, len / 2)); i++) {
+      const t = ac.currentTime + 0.1 + i * 0.085, o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(230 * pitch * (1 + 0.09 * Math.sin(i * 2.3 + pitch)), t);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.09, t + 0.012); g.gain.exponentialRampToValueAtTime(0.001, t + 0.075); o.connect(g).connect(master); o.start(t); o.stop(t + 0.08);
+    }
+  },
+  // 電話のベル：2回
+  ring() {
+    if (!ac || !on) return;
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 9; i++) { const t = ac.currentTime + 0.5 + j * 1.3 + i * 0.09, o = ac.createOscillator(), g = ac.createGain(); o.type = 'square'; o.frequency.value = i % 2 ? 1180 : 980; g.gain.setValueAtTime(0.035, t); g.gain.linearRampToValueAtTime(0.001, t + 0.085); o.connect(g).connect(master); o.start(t); o.stop(t + 0.09); }
   },
   tick() {
     if (!ac || !on) return;

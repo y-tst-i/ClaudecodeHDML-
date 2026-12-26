@@ -5,9 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
   <title>バトン — インフラテック株式会社　最終面接の前に</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./src/style.css">
 </head>
 <body data-phase="intro">
@@ -32,8 +29,8 @@
     <section id="intro" class="panel">
       <p class="kicker">最終面接の前に</p>
       <h1>バトン</h1>
-      <p class="body">インフラテックの仕事は、6つの仕事がバトンをつないで、まちの土台をつくるリレーです。ある町で起きたことを、あなたの手で元に戻してください。5分ほどです。</p>
-      <div class="row"><button id="startSound" class="btn primary" type="button">はじめる（音あり）</button><button id="startMute" class="btn" type="button">音なしで</button></div>
+      <p class="body">インフラテックの仕事は、6つの仕事がバトンをつないで、まちの土台をつくるリレーです。ある町で起きたことを、あなたの手で元に戻してください。10〜15分ほどです。途中で閉じても、続きから始められます。</p>
+      <div class="row"><button id="startSound" class="btn primary" type="button">はじめる（音あり）</button><button id="startMute" class="btn" type="button">音なしで</button><button id="resume" class="btn" type="button" hidden></button></div>
       <p class="note">※ 町と出来事は架空のお話です。</p>
     </section>
 
@@ -43,12 +40,52 @@
 
     <div id="cards"><p>どう答える？</p><button class="card" type="button"></button><button class="card" type="button"></button></div>
 
+    <div id="goods"><p>どの製品を提案する？</p></div>
+
     <div id="lab">
       <p>箱を、どう変える？</p>
       <div class="set"><b>壁の厚さ</b><div class="seg" data-key="th"></div></div>
       <div class="set"><b>鉄筋の量</b><div class="seg" data-key="re"></div></div>
       <div class="set"><b>工場から</b><span id="weightText"></span></div>
       <button id="runTest" class="btn primary" type="button">トラックを通す</button>
+    </div>
+
+    <!-- 開発：まぜ方 -->
+    <div id="mix" class="box">
+      <p>まぜる量を、どうする？</p>
+      <div class="set"><b>水</b><div class="seg" data-key="w"></div></div>
+      <div class="set"><b>セメント</b><div class="seg" data-key="c"></div></div>
+      <div id="mixRes"></div>
+      <button id="runMix" class="btn primary" type="button">まぜて、試す</button>
+    </div>
+
+    <!-- 営業：届ける時間 -->
+    <div id="deli" class="box">
+      <p>箱を届ける日の予定</p>
+      <div id="lines"></div>
+      <div class="line now"><b>おろす</b><div class="track"><input id="hour" type="range" min="7" max="15" step="1" value="7" aria-label="箱をおろし始める時間"></div></div>
+      <div class="line foot"><b>時</b><div class="track" id="hours"></div></div>
+      <button id="runTrip" class="btn primary" type="button"><span id="hourText"></span>　で手配する</button>
+    </div>
+
+    <!-- 設計：図面の見直し。data-i がまちがいの所 -->
+    <div id="chk" class="box">
+      <svg id="sheet" viewBox="0 0 360 264" role="img" aria-label="製品の図面">
+        <rect width="360" height="264" fill="#fdfcf7"/>
+        <path d="M0 24H360M0 48H360M0 72H360M0 96H360M0 120H360M0 144H360M0 168H360M0 192H360M0 216H360M0 240H360M24 0V264M48 0V264M72 0V264M96 0V264M120 0V264M144 0V264M168 0V264M192 0V264M216 0V264M240 0V264M264 0V264M288 0V264M312 0V264M336 0V264" stroke="#dde8f0" fill="none"/>
+        <text x="12" y="22" class="t">製品の図面</text>
+        <g stroke="#26344a" stroke-width="2"><path d="M96 40H264V144H96Z" fill="#d4d1c8"/><path d="M128 60H232L244 72V112L232 124H128L116 112V72Z" fill="#fdfcf7"/></g>
+        <g fill="#c4521f"><circle cx="106" cy="64" r="3"/><circle cx="106" cy="80" r="3"/><circle cx="106" cy="96" r="3"/><circle cx="106" cy="112" r="3"/><circle cx="106" cy="134" r="3"/><circle cx="254" cy="64" r="3"/><circle cx="254" cy="80" r="3"/><circle cx="254" cy="96" r="3"/><circle cx="254" cy="112" r="3"/><circle cx="254" cy="134" r="3"/><circle cx="124" cy="134" r="3"/><circle cx="142" cy="134" r="3"/><circle cx="160" cy="134" r="3"/><circle cx="180" cy="134" r="3"/><circle cx="200" cy="134" r="3"/><circle cx="218" cy="134" r="3"/><circle cx="236" cy="134" r="3"/></g>
+        <g stroke="#26344a" stroke-width="2" fill="#d4d1c8"><path d="M20 176H122V216H20Z"/><path d="M130 176H232V216H130Z"/><path d="M240 176H340V216H240Z"/></g>
+        <g class="n"><text x="71" y="202">2,000</text><text x="181" y="202">2,000</text><text x="290" y="202" class="wrong" id="w0">1,900</text></g>
+        <g class="s"><path d="M126 220V230M236 220V230" stroke="#26344a"/><text x="126" y="246">つなぎ目 5</text><text x="236" y="246" class="wrong" id="w1">つなぎ目 50</text></g>
+        <g class="fix"><path d="M264 197H316" stroke="#d8321e" stroke-width="2"/><text x="290" y="168" class="red">1,990</text><rect x="246" y="180" width="88" height="32" rx="16"/></g>
+        <g class="fix"><path d="M264 241H284" stroke="#d8321e" stroke-width="2"/><text x="312" y="247" class="red">5</text><rect x="196" y="231" width="100" height="22" rx="11"/></g>
+        <g class="fix"><g fill="#d8321e" stroke="none"><circle cx="106" cy="50" r="3.500"/><circle cx="124" cy="50" r="3.500"/><circle cx="142" cy="50" r="3.500"/><circle cx="160" cy="50" r="3.500"/><circle cx="180" cy="50" r="3.500"/><circle cx="200" cy="50" r="3.500"/><circle cx="218" cy="50" r="3.500"/><circle cx="236" cy="50" r="3.500"/><circle cx="254" cy="50" r="3.500"/></g><rect x="90" y="36" width="180" height="28" rx="14"/></g>
+        <g class="stamp" transform="translate(312 84) rotate(-10)"><circle r="30"/><text y="8">確認</text></g>
+        <rect data-i="0" x="240" y="156" width="112" height="62" fill="transparent"/><rect data-i="1" x="188" y="220" width="132" height="44" fill="transparent"/><rect data-i="2" x="88" y="28" width="184" height="40" fill="transparent"/>
+      </svg>
+      <ul id="rules"><li>長さは、2,000と2,000と1,990</li><li>つなぎ目は、どちらも5</li><li>鉄筋（赤い点）は、上下左右に</li></ul>
     </div>
 
     <div id="fit">
@@ -86,6 +123,17 @@
       <p class="body" id="contBody"></p>
       <div class="row"><button id="goJob" class="btn primary" type="button"></button><button id="again" class="btn" type="button">はじめから見る</button></div>
     </section>
+    <!-- 仕事メモ：1つの仕事が終わるたびにもらえる。上の帯の「メモ」から、いつでも読める -->
+    <div id="memo">
+      <article>
+        <i id="memoBar"></i>
+        <p class="kicker" id="memoNo"></p>
+        <h2 id="memoName"></h2>
+        <dl><dt>話す相手</dt><dd id="memoWho"></dd><dt>すること</dt><dd id="memoDoes"></dd><dt>むずかしい所</dt><dd id="memoHard"></dd></dl>
+        <blockquote><small>社員の言葉</small><p id="memoVoice"></p><cite id="memoBy"></cite></blockquote>
+        <button id="memoOk" class="btn primary" type="button">メモをもらう</button>
+      </article>
+    </div>
   </div>
   <script type="module" src="./src/main.js"></script>
 </body>

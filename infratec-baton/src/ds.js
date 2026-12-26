@@ -5,14 +5,13 @@ import { createRoom } from './room.js';
 import { boxGeo, boxPoints, stroke } from './box.js';
 import { person, label } from './se.js';
 import { createBaton } from './baton.js';
-import { productSheet } from './sheet.js';
 
 // 4つ目の仕事「設計」：箱の形をなぞって図面にし、3本がぴったり収まる長さを決める。
 // 絵は「場面が始まってからの時間 t」と a だけで決まる。
 //   a = { s0: なぞり始めた所 0〜1, dir: 向き ±1, trace: なぞった量 0〜1, traced: なぞり終えた時刻, fit: [{ mm: 短くした長さ, t }] }
 //   図の上では、つなぎ目の 5mm を 0.15（箱1本の8分の1）まで大きくかいている
 
-const T0 = 4.8, RISE = 5.0, LAY = 6.2, DROP = 1.0, FIT = 4.8, SHEET = 5.2;
+const T0 = 4.8, RISE = 5.0, LAY = 6.2, DROP = 1.0, FIT = 4.8;
 export const CUTS = [5, 10, 15];
 const MM = 0.03, LEN = 1.2, JOINT = 5 * MM, GAP = 3 * LEN;            // 1mm、箱の長さ、つなぎ目、現場の長さ
 const CY = 1.62, BW = 2.3, BH = 1.6, BT = 0.24, BC = 0.18, BZ = 0.06;   // なぞる箱：下の高さ、幅、高さ、厚さ、すみ、板からの浮き
@@ -22,7 +21,9 @@ const okAt = (a) => { const l = a.fit.at(-1); return l?.mm === 10 ? l.t + DROP :
 export const tracing = (t, a) => a.traced === null && t >= T0;
 export const fitting = (t, a) => t >= askAt(a) && okAt(a) === Infinity && t >= (a.fit.at(-1)?.t ?? -9) + DROP;
 
-export const stops = (a) => [T0, ...(a.traced === null ? [] : [a.traced + RISE, askAt(a)]), ...(okAt(a) < Infinity ? [okAt(a) + FIT, okAt(a) + FIT + SHEET] : [])];
+export const stops = (a) => [T0, ...(a.traced === null ? [] : [a.traced + RISE, askAt(a)]), ...(okAt(a) < Infinity ? [okAt(a) + FIT] : [])];
+export const then = (t, a) => (t >= okAt(a) + FIT ? 'check' : null);
+export const readyAt = (a) => okAt(a) + FIT - 0.05;
 
 export function view(t, a) {
   if (t < 0.7) return { key: '-' };
@@ -31,14 +32,12 @@ export function view(t, a) {
   const d = t - a.traced, l = a.fit.at(-1), e = t - okAt(a);
   if (d < RISE) return { key: 'r', title: '線が、\n製品になる。', sub: '壁の厚さも鉄筋も、計算して決めた線。' };
   if (d < RISE + LAY) return { key: 'l', title: 'つないでみると、\n3本目が入らない。', sub: 'つなぎ目は、1か所で5mmずつ伸びる。' };
-  if (e >= FIT + SHEET) return { key: 'e2', title: 'この図面で、\n工場が動きだす。', sub: '次のバトンは、製造管理へ。', take: e > FIT + SHEET + 0.8 };
-  if (e >= FIT) return { key: 'e1', title: '製品の図面が、\nできあがった。', sub: '工場は、この図面どおりにつくる。' };
   if (e >= 0) return { key: 'e0', title: 'ぴったり、\n収まった。', sub: 'つなぎ目2つ分の10mmを、図面で先に見ておく。', good: 1 };
   if (l && t < l.t + DROP) return { key: 'd' + a.fit.length, title: `3本目を、\n${l.mm}mm短くする。`, sub: '図面の上で、もう一度つなぐ。', panel: 1, busy: 1 };
   if (l) return { key: 'n' + a.fit.length, title: l.mm < 10 ? 'まだ、5mm\nはみ出す。' : 'こんどは、\nすき間ができた。', sub: l.mm < 10 ? 'つなぎ目は、いくつある？' : '5mm、短くしすぎた。', panel: 1, bad: 1 };
   return { key: 'a', title: '3本目を、\nどれだけ短くする？', sub: '現場の長さは、変えられない。', panel: 1 };
 }
-export const state = (t, a) => ({ night: 0, day: 1, flash: 0, rain: 0, level: 0, flood: 0, pad: 0.05, baton: smooth(-0.2, 1.2, t - okAt(a) - FIT - SHEET), batonTint: 4 });
+export const state = (t, a) => ({ night: 0, day: 1, flash: 0, rain: 0, level: 0, flood: 0, pad: 0.05, baton: 0, batonTint: 4 });
 
 export function camParams(t, a, aspect) {
   const wide = aspect >= 0.8, tv = 0.5735, k = smooth(0, 3, t);
@@ -97,7 +96,6 @@ export function createDs() {
   const ty = label('あなた', true), tm = label('開発');
   for (const [p, s, x, ry] of [[you, ty, -1.62, 2.7], [mate, tm, 1.7, -2.6]]) { p.g.position.set(x, 0, 1.9); p.g.rotation.y = ry; p.g.scale.setScalar(1.45); s.scale.multiplyScalar(1.2); s.position.set(x, 1.24, 1.9); scene.add(p.g, s); }
   const baton = createBaton(); scene.add(baton.group);
-  const paper = productSheet(); scene.add(paper.grp);
 
   const lerp = THREE.MathUtils.lerp;
   function update(t, a, s, cam) {
@@ -132,7 +130,6 @@ export function createDs() {
     [you, mate].forEach((p, i) => { p.g.position.y = 0.16 * joy; p.head.rotation.z = sad ? 0.3 * (i ? -1 : 1) : 0; p.head.rotation.x = 0.03 * Math.sin(AMB.value * 1.4 + i * 2); p.armL.rotation.set(-2.6 * joy, 0, -0.16); p.armR.rotation.set(-2.6 * joy - (on && !i ? 2.0 + 0.2 * Math.sin(t * 4) : 0), 0, 0.16); });
     ty.visible = tm.visible = e < FIT;
     baton.update(s, 1);
-    const w = e - FIT; paper.place(smooth(0, 0.7, w) * (1 - smooth(SHEET - 0.6, SHEET, w)), smooth(1.5, 1.8, w), cam);
   }
   return { scene, update };
 }
