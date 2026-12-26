@@ -392,7 +392,7 @@ function frame(at) {
     document.body.classList.add('relay', 'day');
   }
   if (st.phase === 'qc') {
-    if (QC.step(t, st.exam) >= 0) audio.tick();
+    if (QC.step(t, st.exam) >= 0) audio.crack(5, 0.25);
     camera(t, 'qc'); s = QC.state(t, st.exam); hoverBaton(s, t, 'qc');
     const v = QC.view(t, st.exam);
     if (v.key !== st.lastIdx) {
@@ -401,7 +401,7 @@ function frame(at) {
       if (v.good || v.key === 'e1') audio.ding(); if (v.bad) audio.hmm();
       if (v.cards) setCards(QC.CARDS.map((c) => ({ ...c, off: st.exam.miss !== null && !c.ok })), 'どうする？');
     }
-    const tb = QC.table(t, st.exam), tk = String(tb); if (st.examKey !== tk) { st.examKey = tk; $('exam').innerHTML = tb.map(([n, r, c]) => `<div class="${c}"><span>${n}</span><b>${r}</b></div>`).join(''); }
+    const tb = QC.table(t, st.exam), nd = QC.days(t, st.exam), tk = tb + '/' + nd; if (st.examKey !== tk) { st.examKey = tk; $('exam').classList.toggle('many', nd > 0); $('exam').innerHTML = nd ? '<p>合格した日</p>' + '<i></i>'.repeat(nd) : tb.map(([n, r, c]) => `<div class="${c}"><span>${n}</span><b>${r}</b></div>`).join(''); }
     $('exam').classList.toggle('on', /^[qb]|^e[01]/.test(v.key));
     $('press').classList.toggle('on', !!v.press); $('cards').classList.toggle('on', !!v.cards);
     $('take').classList.toggle('on', !!v.take); $('take').textContent = '3本を、町へ送り出す';
@@ -426,13 +426,13 @@ function frame(at) {
 // ---------- 撮影・確認用（?at=storm&skip=9 など） ----------
 const at = q.get('at');
 if (at === 'storm') go('storm', +(q.get('skip') ?? 0));
-else if (at === 'next') { if (q.get('job') === '2') st.ans.ok = [6, 12, 18]; if (q.get('job') === '4') st.site = { hear: [0, 1, 2].map((i) => ({ i, t: 11 + i * 3 })), pull: 1, done: 26 }; const GOOD = ['mat', 'bar', 'other', 'long', 'long', 'short']; if (q.get('job') === '7') st.exam = { hold: null, rel: null, ends: [12, 16, 20, 24], miss: null, stop: 27 }; if (q.get('job') === '6') st.week = { plan: GOOD, run: [{ t: 14, plan: GOOD }] }; if (q.get('job') === '5') st.plan = { s0: 0, dir: 1, trace: 1, traced: 8, fit: [{ mm: 10, t: 21 }] }; if (q.get('job') === '3') { st.lab = { set: [{ t: 15, th: 1, re: 1 }], test: [{ t: 16, th: 1, re: 1 }] }; } receive(+(q.get('job') ?? 1), +(q.get('skip') ?? 0)); }
+else if (at === 'next') { if (q.get('job') === '2') st.ans.ok = [6, 12, 18]; if (q.get('job') === '4') st.site = { hear: [0, 1, 2].map((i) => ({ i, t: 11 + i * 3 })), pull: 1, done: 26 }; const GOOD = ['mat', 'bar', 'other', 'long', 'long', 'short']; if (q.get('job') === '7') st.exam = { hold: null, rel: null, ends: [12, 16, 20], miss: null, stop: 27 }; if (q.get('job') === '6') st.week = { plan: GOOD, run: [{ t: 14, plan: GOOD }] }; if (q.get('job') === '5') st.plan = { s0: 0, dir: 1, trace: 1, traced: 8, fit: [{ mm: 10, t: 21 }] }; if (q.get('job') === '3') { st.lab = { set: [{ t: 15, th: 1, re: 1 }], test: [{ t: 16, th: 1, re: 1 }] }; } receive(+(q.get('job') ?? 1), +(q.get('skip') ?? 0)); }
 else if (at === 'se') { go('se', +(q.get('skip') ?? 0)); const n = (k) => (q.get(k) ?? '').split(',').filter(Boolean).map(Number); st.ans = { ok: n('ok'), miss: n('miss').map((t, i) => ({ q: n('ok').filter((x) => x < t).length, t })) }; }   // ok=6,12（伝わった時刻） miss=5（伝わらなかった時刻）
 else if (at === 'dev') { go('dev', +(q.get('skip') ?? 0)); for (const x of (q.get('test') ?? '').split(',').filter(Boolean)) { const [t, th, re] = x.split('-').map(Number); st.lab.set.push({ t: t - 1, th, re }); st.lab.test.push({ t, th, re }); } drawLab(); }   // test=16-1-0,21-1-1（時刻-壁-鉄筋）
 else if (at === 'ei') { go('ei', +(q.get('skip') ?? 0)); const h = (q.get('hear') ?? '').split(',').filter(Boolean).map(Number); st.site = { hear: h.map((t, i) => ({ i, t })), pull: +(q.get('pull') ?? 0), done: q.has('done') ? +q.get('done') : null }; if (st.site.done !== null) st.site.pull = 1; h.forEach((_, i) => { marks[i].classList.add('heard'); marks[i].disabled = true; }); }   // hear=11,14,17（聞いた時刻） pull=0.5 done=26
 else if (at === 'ds') { go('ds', +(q.get('skip') ?? 0)); st.plan = { s0: 0.05, dir: 1, trace: +(q.get('trace') ?? 0), traced: q.has('traced') ? +q.get('traced') : null, fit: (q.get('fit') ?? '').split(',').filter(Boolean).map((x) => { const [t, mm] = x.split('-').map(Number); return { t, mm }; }) }; if (st.plan.traced !== null) st.plan.trace = 1; else if (!st.plan.trace) st.plan = newPlan(); }   // trace=0.6 traced=8 fit=21-5,24-10（時刻-短くした長さ）
 else if (at === 'pm') { go('pm', +(q.get('skip') ?? 0)); const p = (q.get('plan') ?? '').split(',').filter(Boolean).map((x) => (x === '-' ? null : x)); if (p.length) st.week.plan = p; if (q.has('run')) st.week.run = [{ t: +q.get('run'), plan: [...p] }]; drawWeek(); }   // plan=mat,bar,other,long,long,short（空きは -） run=14
-else if (at === 'qc') { go('qc', +(q.get('skip') ?? 0)); st.exam = { ...newExam(), hold: q.has('hold') ? +q.get('hold') : null, ends: (q.get('ends') ?? '').split(',').filter(Boolean).map(Number), stop: q.has('stop') ? +q.get('stop') : null }; }   // ends=12,16（試験が終わった時刻） hold=18 stop=27
+else if (at === 'qc') { go('qc', +(q.get('skip') ?? 0)); st.exam = { ...newExam(), hold: q.has('hold') ? +q.get('hold') : null, ends: (q.get('ends') ?? '').split(',').filter(Boolean).map(Number), stop: q.has('stop') ? +q.get('stop') : null }; }   // ends=12,16（見本が割れた時刻） hold=18 stop=27
 else if (at === 'fin') { go('fin', +(q.get('skip') ?? 0)); st.last = { pull: +(q.get('pull') ?? 0), done: q.has('done') ? +q.get('done') : null, pick: q.has('pick') ? { i: +q.get('pick').split('-')[0], t: +q.get('pick').split('-')[1] } : null }; if (st.last.done !== null) st.last.pull = 1; }   // pull=0.4 done=14 pick=3-33
 else go('intro');
 // 確認用の版だけ：上の帯の仕事名を押すと、その場面へ飛ぶ
