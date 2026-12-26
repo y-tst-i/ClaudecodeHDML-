@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createTown, smooth, clamp01, CROSS, PAL } from './town.js';
-import { PSCALE, AMB } from './toon.js';
+import { PSCALE, AMB, useRig } from './toon.js';
+import { animatePeople } from './people.js';
 import { loadPaint } from './paint.js';
 import { OutlineEffect } from 'three/examples/jsm/effects/OutlineEffect.js';
 import { audio } from './audio.js';
@@ -35,7 +36,8 @@ const outline = new OutlineEffect(renderer, { defaultThickness: 0.006, defaultCo
 $('stage').appendChild(renderer.domElement);
 const paint = await loadPaint(), town = createTown(paint);
 const cam = new THREE.PerspectiveCamera(32, 1, 1, 300);
-const voices = STORM.createVoices(town.scene), se = SE.createSe(town.scene), dev = DEV.createDev(paint), ei = EI.createEi(town.scene), ds = DS.createDs(), pm = PM.createPm(), qc = QC.createQc(), fin = FIN.createFin(town.scene), mix = MIX.createMix(), deli = DELI.createDeli(town.scene), look = LOOK.createLook();
+useRig('town'); const voices = STORM.createVoices(town.scene), se = SE.createSe(town.scene), ei = EI.createEi(town.scene), fin = FIN.createFin(town.scene), deli = DELI.createDeli(town.scene);   // 町の場面（雲の影が付く）
+const dev = DEV.createDev(paint), ds = DS.createDs(), pm = PM.createPm(), qc = QC.createQc(), mix = MIX.createMix(), look = LOOK.createLook();   // 部屋の場面（窓の光が付く）
 
 // 軽くするための上限：描く細かさは画面の1.5倍まで、回数は毎秒30回まで（指で動かしている間だけ60回）。
 // それでも遅い端末では、細かさを少しずつ下げる。文字とボタンはHTMLなので、ぼやけない。
@@ -342,6 +344,7 @@ function hoverBaton(s, t, from) {
 // 場面の状態と絵（受けとったあとの画面でも、押した瞬間の時刻で同じ絵を描く）
 const stateOf = { storm: (t) => STORM.state(t, st.town), se: (t) => SE.state(t, st.ans), dev: (t) => DEV.state(t, st.lab), ei: (t) => EI.state(t, st.site), ds: (t) => DS.state(t, st.plan), pm: (t) => PM.state(t, st.week), qc: (t) => QC.state(t, st.exam), deli: (t) => DELI.state(t, st.trip), check: (t) => CHECK.state(t, st.chk) };
 function draw(scene, t, clock, s) {
+  animatePeople(clock);
   if (scene === 'dev') { dev.update(t, st.lab, s); outline.render(dev.scene, cam); return; }
   if (scene === 'qc') { qc.update(t, st.exam, s); outline.render(qc.scene, cam); return; }
   if (scene === 'pm') { pm.update(t, st.week, s); outline.render(pm.scene, cam); return; }

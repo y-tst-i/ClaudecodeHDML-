@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { AMB, noOutline } from './toon.js';
 import { smooth, clamp01, LOT, PAL } from './town.js';
 import { makeTruck } from './box.js';
-import { person, label } from './se.js';
+import { person, label, walk } from './se.js';
 import * as EI from './ei.js';
 
 // 3つ目の仕事「営業」の後半：建設会社と工場に連絡して、箱を届ける時間を決める。
@@ -61,7 +61,7 @@ export function createDeli(scene) {
     const l = a.run.at(-1), k = l ? t - l.t : -1, w = l ? why(l.at) : '', e = t - okAt(a), out = 1 - smooth(OKT - 0.6, OKT, e), moved = l && t >= l.t + RUN && w !== 'ok' && a.at !== l.at, show = k < 0 || moved ? 0 : smooth(0, 0.3, k) * out;
     const stop = w === 'child' ? 6.0 : 4.55; truck.visible = show > 0.01; blue.opacity = 0.62 * show; truck.position.set(stop + (10.5 - stop) * (1 - clamp01(k / 1.8)) ** 2, 0, 1.35);
     const here = w === 'ok' || w === 'short' ? 1 : 0; cr.visible = show > 0.01 && here > 0; cm.opacity = 0.62 * show * smooth(0.6, 1.2, k);
-    kids.forEach((p, i) => { p.g.visible = show > 0.01 && w === 'child'; const x = 5.4 - p.dx - 0.35 * k; p.g.position.set(Math.max(3.4 - p.dx, x), 0.03 * Math.abs(Math.sin(t * 7 + i)), 1.0 + i * 0.16); p.g.rotation.y = -Math.PI / 2; });
+    kids.forEach((p, i) => { p.g.visible = show > 0.01 && w === 'child'; const x = 5.4 - p.dx - 0.35 * k; p.g.position.set(Math.max(3.4 - p.dx, x), 0.03 * Math.abs(Math.sin(t * 7 + i)), 1.0 + i * 0.16); p.g.rotation.y = -Math.PI / 2; walk(p, 0.8, t * 7 + i); });
     mark.visible = show > 0.5 && k > 1.9 && w !== 'ok'; mark.position.set(truck.position.x, 1.45 + 0.05 * Math.abs(Math.sin(t * 5)), 1.35);
     const c = a.call.at(-1), call = c && t - c.t < 3.4 && e < 0 ? 1 : 0, joy = e >= 0 && e < 2.2 ? Math.abs(Math.sin(e * 5.4)) * (1 - e / 2.2) : 0; phone.visible = e < OKT;
     you.g.position.y = 0.14 * joy; you.armR.rotation.set(-2.45 * call - 2.4 * joy, 0, 0.16 + 0.35 * call); you.armL.rotation.set(-2.4 * joy - 0.4 * call * Math.abs(Math.sin(t * 3)), 0, -0.16); you.head.rotation.x = 0.03 * Math.sin(AMB.value * 1.3) + 0.14 * call * Math.sin((t - (c?.t ?? 0)) * 6) ** 2; you.head.rotation.z = -0.12 * call;

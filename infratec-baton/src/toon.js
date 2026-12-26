@@ -10,7 +10,81 @@ export const noOutline = (m) => { m.userData.outlineParameters = { visible: fals
 // 影の段：暗い・中間・明るいの3段（アニメの影の塗り分け）
 const grad = new THREE.DataTexture(new Uint8Array([96, 96, 96, 255, 178, 178, 178, 255, 255, 255, 255, 255]), 3, 1);
 grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
-export const toon = (o = {}) => new THREE.MeshToonMaterial({ gradientMap: grad, ...o });
+// 質感：色を見て、コンクリート・床・土・木などを塗り分ける（形の向きに合わせて貼るので、動く物でもずれない）
+const KIND = { conc: 1, floor: 2, soil: 3, wood: 4, wall: 5, leaf: 6 };
+const LOOKS = {
+  conc: ['#d4d1c8', '#cfccc3', '#d6d2c8', '#dcd9d0', '#c9c6bd', '#d9d6cd', '#b9b8b3', '#cbc8bf', '#c4c1b8', '#d0cdc4', '#bdbab0', '#c4c8c6', '#d8cfbd'],
+  floor: ['#c9d2d8', '#b9bfc4'], soil: ['#b98c60', '#a97c52', '#b5a98e', '#c9b78f'], wood: ['#b98d5a', '#8a6a4a'], wall: ['#eef2f4', '#e3e6e4'],
+};
+const BY = Object.fromEntries(Object.entries(LOOKS).flatMap(([k, l]) => l.map((c) => [c, k])));
+// 光：部屋は大きな窓から差す光、町は流れる雲の影。useRig() のあとに作った材料に付く
+const RIG = { none: { n: 0, u: {} }, room: { n: 1, u: {} }, town: { n: 2, u: { uCloud: { value: 0 }, uSkyT: AMB } } };
+let rig = RIG.none; export const useRig = (k) => { rig = RIG[k]; }; export const CLOUD = RIG.town.u.uCloud;
+const VARY = 'varying vec3 vGO; varying vec3 vGN; varying vec3 vGW;\n';
+const PAINT = /* glsl */`
+  #if KIND > 0
+  {
+    vec3 an = abs(vGN); vec2 q = an.y > an.x && an.y > an.z ? vGO.xz : (an.x > an.z ? vGO.zy : vGO.xy), fq = fwidth(q); float px = max(fq.x, fq.y);
+    #if KIND == 1
+      float b = gn(q * 1.5 + 3.0) * 0.6 + gn(q * 5.3) * 0.4; diffuseColor.rgb *= 0.9 + 0.15 * smoothstep(0.32, 0.66, b);
+      float near = 1.0 - smoothstep(0.02, 0.05, px);   // 遠くの物には点を出さない（ちらつくため）
+      if (near > 0.0) {
+        vec2 p = q * 8.0, i = floor(p), f = fract(p); float h = gh(i);
+        if (h > 0.6) { vec2 c = 0.25 + 0.5 * vec2(gh(i + 17.0), gh(i + 31.0)); float r = 0.045 + 0.1 * fract(h * 37.0), d = length(f - c), e = px * 8.0; diffuseColor.rgb *= 1.0 - 0.32 * near * (1.0 - smoothstep(r - e, r + e, d)); diffuseColor.rgb *= 1.0 + 0.1 * near * (1.0 - smoothstep(r - e, r + e, length(f - c + vec2(0.0, r * 0.9)))); }   // 気泡のあと
+        diffuseColor.rgb *= 1.0 + 0.05 * near * (gh(floor(q * 70.0)) - 0.5);
+      }
+    #elif KIND == 2
+      float b = gn(q * 0.55) * 0.6 + gn(q * 2.1) * 0.4; diffuseColor.rgb *= 0.93 + 0.11 * smoothstep(0.3, 0.7, b);
+      diffuseColor.rgb *= 1.0 - 0.05 * smoothstep(0.72, 0.8, gn(vec2(q.x * 0.9 + q.y * 0.3, q.y * 9.0)));   // こすれたあと
+    #elif KIND == 3
+      diffuseColor.rgb *= 0.9 + 0.16 * smoothstep(0.35, 0.65, gn(vec2(q.x * 0.8, q.y * 5.0)) * 0.65 + gn(q * 7.0) * 0.35);
+      diffuseColor.rgb *= 1.0 + 0.12 * (1.0 - smoothstep(0.01, 0.04, px)) * (gh(floor(q * 26.0)) - 0.5);
+    #elif KIND == 4
+      diffuseColor.rgb *= 0.9 + 0.18 * smoothstep(0.35, 0.65, gn(vec2(q.x * 1.4, q.y * 24.0)));
+    #elif KIND == 5
+      diffuseColor.rgb *= 0.965 + 0.06 * gn(q * 1.1);
+    #elif KIND == 6
+      float b = gn(vGO.xz * 9.0 + vGO.y * 6.0); diffuseColor.rgb *= (b > 0.58 ? 1.16 : b < 0.34 ? 0.86 : 1.0) * (0.8 + 0.28 * smoothstep(0.1, 0.62, vGO.y));   // 葉のかたまり：上は明るく、下は暗く
+    #endif
+  }
+  #endif
+  #if RIG == 1
+    diffuseColor.rgb *= 0.78 + 0.22 * smoothstep(0.0, 1.3, max(vGW.y, vGW.z + 4.2));   // 床と壁の合わせ目は、少し暗い
+  #endif`;
+const LIGHTS = /* glsl */`
+  #if RIG == 1
+  {
+    // 手前の高い窓から差す光。光の向き（room.js・pm.js の sun）にさかのぼって、窓の形を床・壁・物に映す
+    vec2 w = vec2(vGW.x + 0.625 * vGW.z + 0.9, vGW.y - 1.125 * vGW.z), e = fwidth(w) + 0.02; float x = abs(fract(w.x / 3.6) - 0.5) * 3.6;
+    float pane = (1.0 - smoothstep(1.3 - e.x, 1.3 + e.x, x)) * smoothstep(0.045 - e.x, 0.045 + e.x, x), v = w.y > 3.0 ? w.y - 9.6 : w.y;
+    pane *= smoothstep(-4.3 - e.y, -4.3 + e.y, v) * (1.0 - smoothstep(0.3 - e.y, 0.3 + e.y, v)) * smoothstep(0.05 - e.y, 0.05 + e.y, abs(v + 2.0));
+    reflectedLight.directDiffuse *= mix(vec3(0.66, 0.69, 0.76), vec3(1.16, 1.1, 1.0), pane);
+  }
+  #elif RIG == 2
+    if (uCloud > 0.0) reflectedLight.directDiffuse *= 1.0 - 0.36 * uCloud * smoothstep(0.52, 0.57, gn(vGW.xz * 0.16 + vec2(uSkyT * 0.022, uSkyT * 0.009)));
+  #endif`;
+const HELP = /* glsl */`
+  float gh(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+  float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh(i), gh(i + vec2(1, 0)), f.x), mix(gh(i + vec2(0, 1)), gh(i + vec2(1, 1)), f.x), f.y); }
+  #if RIG == 2
+    uniform float uCloud; uniform float uSkyT;
+  #endif
+`;
+export function toon({ kind, ...o } = {}) {
+  const m = new THREE.MeshToonMaterial({ gradientMap: grad, ...o }), r = rig, k = KIND[kind ?? BY[o.color]] ?? 0; if (!k && !r.n) return m;
+  m.defines = { ...m.defines, KIND: k, RIG: r.n };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, r.u);
+    sh.vertexShader = VARY + sh.vertexShader.replace('#include <project_vertex>', /* glsl */`#include <project_vertex>
+      { mat4 gM = modelMatrix;
+      #ifdef USE_INSTANCING
+        gM = modelMatrix * instanceMatrix;
+      #endif
+      vGW = (gM * vec4(transformed, 1.0)).xyz; vGO = transformed * vec3(length(gM[0].xyz), length(gM[1].xyz), length(gM[2].xyz)); vGN = objectNormal; }`);
+    sh.fragmentShader = VARY + sh.fragmentShader.replace('#include <common>', '#include <common>\n' + HELP).replace('#include <color_fragment>', '#include <color_fragment>\n' + PAINT).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + LIGHTS);
+  };
+  return m;
+}
 
 const NOISE = /* glsl */`
   float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }

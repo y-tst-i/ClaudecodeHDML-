@@ -92,7 +92,7 @@ export function createDs() {
   const small = (txt, dark) => { const s = label(txt, dark); s.scale.multiplyScalar(0.95); scene.add(s); return s; };
   const long = [small('2,000'), small('2,000'), small('2,000')], cut = CUTS.map((mm) => small((2000 - mm).toLocaleString('en-US'), true)), five = [small('5mm', true), small('5mm', true)], span = small('現場の長さ 6,000mm'), bad = [small('10mm はみ出す', true), small('5mm はみ出す', true), small('5mm のすき間', true)];
   // ---------- 人：あなた（設計）と、同じ仕事の先輩 ----------
-  const you = person({ coat: PAL.g, pants: '#2b3040' }), mate = person({ coat: PAL.g, pants: '#2b3040' });
+  const you = person({ coat: PAL.g, pants: '#2b3040', card: true }), mate = person({ coat: PAL.g, pants: '#2b3040', style: 'bob', hair: '#5a4034', card: true });
   const ty = label('あなた', true), tm = label('先輩');
   for (const [p, s, x, ry] of [[you, ty, -1.62, 2.7], [mate, tm, 1.7, -2.6]]) { p.g.position.set(x, 0, 1.9); p.g.rotation.y = ry; p.g.scale.setScalar(1.45); s.scale.multiplyScalar(1.2); s.position.set(x, 1.24, 1.9); scene.add(p.g, s); }
   const baton = createBaton(); scene.add(baton.group);

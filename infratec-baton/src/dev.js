@@ -80,7 +80,7 @@ export function createDev(paint) {
 
   const truck = makeTruck(PAL.o); truck.scale.setScalar(2.1); scene.add(truck);
   // 人：あなた（開発）と、同じ仕事の先輩
-  const you = person({ coat: PAL.y, pants: '#2b3040', helmet: '#ffffff' }), mate = person({ coat: PAL.y, pants: '#2b3040', helmet: '#ffffff' });
+  const you = person({ coat: PAL.y, pants: '#2b3040', helmet: '#ffffff' }), mate = person({ coat: PAL.y, pants: '#2b3040', helmet: '#ffffff', style: 'bob' });
   for (const [p, x, ry] of [[you, -1.42, 0.9 + Math.PI / 2], [mate, 1.62, -0.9 - Math.PI / 2]]) { p.g.position.set(x, 0, 2.3); p.g.rotation.y = ry; p.g.scale.setScalar(1.45); scene.add(p.g); }
   const ty = label('あなた', true), tm = label('先輩'); for (const [s, p] of [[ty, you], [tm, mate]]) { s.scale.multiplyScalar(1.3); s.position.set(p.g.position.x, 1.3, 2.3); scene.add(s); }
 

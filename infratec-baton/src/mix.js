@@ -60,7 +60,7 @@ export function createMix() {
   const weight = new THREE.Group(); scene.add(weight); add(B(0.8, 0.4, 0.6), '#3b4048', [0, 0.2, 0], weight); add(new THREE.TorusGeometry(0.1, 0.03, 10, 24), '#5d6a78', [0, 0.46, 0], weight);
   const rnd = mulberry32(33), NS = 16, SH = Array.from({ length: NS }, () => ({ a: rnd() * 6.283, v: 0.4 + rnd() * 0.8, u: 0.3 + rnd() * 0.9, s: 0.04 + rnd() * 0.07 })), shard = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), piece.material, NS); shard.frustumCulled = false; scene.add(shard);
   // ---------- 人 ----------
-  const you = person({ coat: PAL.y, pants: '#2b3040', helmet: '#ffffff' }), mate = person({ coat: PAL.y, pants: '#2b3040', helmet: '#ffffff' }), ty = label('あなた', true), tm = label('先輩');
+  const you = person({ coat: PAL.y, pants: '#2b3040', helmet: '#ffffff' }), mate = person({ coat: PAL.y, pants: '#2b3040', helmet: '#ffffff', style: 'bob' }), ty = label('あなた', true), tm = label('先輩');
   for (const [p, s, x, ry] of [[you, ty, -0.6, 2.8], [mate, tm, 2.0, -2.7]]) { p.g.position.set(x, 0, 1.75); p.g.rotation.y = ry; p.g.scale.setScalar(1.35); s.scale.multiplyScalar(1.15); s.position.set(x, 1.16, 1.75); scene.add(p.g, s); }
 
   const o = new THREE.Object3D();

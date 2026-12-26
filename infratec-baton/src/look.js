@@ -3,7 +3,7 @@ import { AMB, noOutline } from './toon.js';
 import { smooth, clamp01, PAL } from './town.js';
 import { createRoom } from './room.js';
 import { boxGeo } from './box.js';
-import { person, label } from './se.js';
+import { person, label, walk as step } from './se.js';
 
 // 6つ目の仕事「品質管理」の前半：できた箱の長さを測り、表面を見る。見えない中身は、このあとの試験で確かめる。
 // 絵は「場面が始まってからの時間 t」と a だけで決まる。
@@ -62,7 +62,7 @@ export function createLook() {
     const l = a.see.at(-1), s = l ? t - l.t : -1; beam.material.opacity = l?.i === 1 && s < 3.4 ? 0.55 * smooth(0, 0.3, s) : 0; beam.position.set(-0.9 + 1.6 * smooth(0, 2.4, s), Y + BH * 0.55, FZ + 0.02);
     // あなたは、測る所・見る所へ歩く
     const px = a.done === null ? lerp(-1.3, 1.5, k) : l ? lerp(l0(a, 1), l0(a, 0), smooth(0, 0.7, s)) : 1.5, walk = l && s < 0.7 ? 1 : 0;
-    you.g.position.set(px, 0.03 * walk * Math.abs(Math.sin(s * 14)), 1.75); ty.position.x = px; you.armR.rotation.set(-1.5 - 0.1 * Math.sin(t * 3), 0, 0.16); you.armL.rotation.set(l ? -1.2 : 0, 0, -0.16);
+    step(you, walk ? 1 : a.done === null && a.pull > 0.02 ? 0.5 : 0, walk ? s * 14 : px * 8); you.g.position.set(px, 0.03 * walk * Math.abs(Math.sin(s * 14)), 1.75); ty.position.x = px; you.armR.rotation.set(-1.5 - 0.1 * Math.sin(t * 3), 0, 0.16); you.armL.rotation.set(l ? -1.2 : 0, 0, -0.16);
     [you, mate].forEach((p, i) => { p.head.rotation.x = 0.04 * Math.sin(AMB.value * 1.4 + i * 2) + (l && s < 1.4 && i ? 0.35 * Math.sin(s * 11) ** 2 * (1 - s / 1.4) : 0); });
   }
   const WX = [1.5, 0.2, -1.35], l0 = (a, n) => { const q = a.see.at(-1 - n); return q ? WX[q.i] : 1.5; };

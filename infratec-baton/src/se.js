@@ -1,3 +1,5 @@
+import { person, walk } from './people.js';
+export { person, walk };
 import * as THREE from 'three';
 import { AMB, toon, noOutline } from './toon.js';
 import { smooth, clamp01, CROSS, RX0, RX1, RFLOOR, AZ0, AZ1, PAL } from './town.js';
@@ -91,22 +93,10 @@ export function label(txt, dark) {
   const s = new THREE.Sprite(noOutline(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true })));
   s.scale.set((w / 72) * 0.2, 0.2, 1); s.renderOrder = 20; return s;
 }
-export function person({ coat, pants, helmet, skin = '#f3cdae' }) {
-  const g = new THREE.Group(), add = (geo, col, p, parent = g) => { const m = new THREE.Mesh(geo, toon({ color: col })); m.position.set(...p); m.castShadow = true; parent.add(m); return m; };
-  for (const x of [-0.042, 0.042]) add(new THREE.CapsuleGeometry(0.036, 0.16, 4, 12), pants, [x, 0.115, 0]);
-  add(new THREE.CylinderGeometry(0.068, 0.1, 0.24, 20), coat, [0, 0.34, 0]); add(new THREE.SphereGeometry(0.068, 20, 12), coat, [0, 0.46, 0]);
-  const arm = (x) => { const a = new THREE.Group(); a.position.set(x, 0.45, 0); g.add(a); add(new THREE.CapsuleGeometry(0.028, 0.16, 4, 10), coat, [0, -0.09, 0], a); add(new THREE.SphereGeometry(0.03, 12, 8), skin, [0, -0.2, 0], a); return a; };
-  const armL = arm(-0.095), armR = arm(0.095);
-  const head = new THREE.Group(); head.position.y = 0.53; g.add(head);
-  add(new THREE.SphereGeometry(0.088, 24, 16), skin, [0, 0.07, 0], head);
-  if (helmet) { add(new THREE.SphereGeometry(0.1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), helmet, [0, 0.088, 0], head); add(new THREE.CylinderGeometry(0.112, 0.112, 0.016, 24), helmet, [0, 0.092, 0.014], head); }
-  else add(new THREE.SphereGeometry(0.096, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), '#3a3230', [0, 0.082, -0.01], head);
-  return { g, head, armL, armR };
-}
 export function createSe(scene) {
   const root = new THREE.Group(); scene.add(root);
   // ---------- 人（顔は描かない） ----------
-  const office = person({ coat: '#3b4c6e', pants: '#2b3040' }), consul = person({ coat: '#c08a4a', pants: '#4a4640', helmet: '#ffffff' }), you = person({ coat: PAL.c, pants: '#2b3040', helmet: '#ffffff' });
+  const office = person({ coat: '#3b4c6e', pants: '#2b3040', card: true }), consul = person({ coat: '#c08a4a', pants: '#4a4640', helmet: '#ffffff' }), you = person({ coat: PAL.c, pants: '#2b3040', helmet: '#ffffff' });
   const BIG = 1.3, PLACE = [[office, 0.42, 0.45, 0.8], [consul, 0.0, 1.05, 1.2], [you, 0.98, 1.08, -1.7]];
   for (const [p, x, z, ry] of PLACE) { p.g.position.set(x, 0, z); p.g.rotation.y = ry; p.g.scale.setScalar(BIG); root.add(p.g); }
   const tags = { office: label('役所の人'), consul: label('コンサルタント'), you: label('あなた', true), q: label('？') };
@@ -153,7 +143,7 @@ export function createSe(scene) {
     const come = smooth(0.4, 2.6, t);
     for (const [i, [p, x, z, ry]] of PLACE.entries()) {
       const who = [OFFICE, CONSUL, null][i], talk = who && v.who === who, miss = talk && v.key.startsWith('ng'), okT = i < 2 ? Math.max(i === 1 ? k0 : -1, ...a.ok.map((s, j) => (QS[j].who === who && t >= s ? t - s : -1))) : -1;
-      p.g.position.set(x - (1 - come) * 1.8, 0.02 * Math.abs(Math.sin(t * 9 + i)) * (1 - come), z); p.g.rotation.y = ry;
+      walk(p, Math.min(1, 5 * come * (1 - come)), t * 9 + i); p.g.position.set(x - (1 - come) * 1.8, 0.02 * Math.abs(Math.sin(t * 9 + i)) * (1 - come), z); p.g.rotation.y = come < 0.97 ? 1.5 + (ry - 1.5) * smooth(0.75, 0.97, come) : ry;
       const lastMiss = Math.min(99, ...[...a.miss, ...a.pick].map((m) => t - m.t).filter((x) => x >= 0));
       p.head.rotation.z = miss ? 0.42 * smooth(0, 0.35, lastMiss) : 0;                                   // 首をかしげる
       p.head.rotation.x = okT >= 0 && okT < 1.4 ? 0.4 * Math.sin(okT * 11) ** 2 * (1 - okT / 1.4) : 0.03 * Math.sin(AMB.value * 1.3 + i * 2);   // うなずく

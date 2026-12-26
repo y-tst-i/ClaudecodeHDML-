@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createBaton } from './baton.js';
-import { toon, water, skyPlane, puff, glow, noOutline } from './toon.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { toon, water, skyPlane, puff, glow, noOutline, useRig, CLOUD, AMB } from './toon.js';
 import { lift } from './paint.js';
 
 // 「はじめ」の舞台：夕方の空に浮かぶ、架空の温泉の町（アニメの背景風のミニチュア）。
@@ -109,7 +110,7 @@ function withRoad(mat, road) {
 const lerpC = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k);
 
 export function createTown(paint) {
-  const scene = new THREE.Scene();
+  useRig('town'); const scene = new THREE.Scene();
   const world = new THREE.Group(); scene.add(world);
   const rnd = mulberry32(20261225);
   const sky = skyPlane(paint); scene.add(sky);
@@ -208,8 +209,21 @@ export function createTown(paint) {
   const innRoof = new THREE.Mesh(new THREE.BoxGeometry(inn.w + 0.2, 0.1, inn.d + 0.2), toon({ color: PAL.o })); innRoof.position.set(inn.x, inn.h + 0.05, inn.z);
   for (const m of [innMesh, innRoof]) m.castShadow = m.receiveShadow = true;
   world.add(innMesh, innRoof);
-  const treeMesh = instanced(new THREE.IcosahedronGeometry(0.32, 3).translate(0, 0.42, 0), toon(), trees.map((t) => ({ x: t.x, z: t.z, sy: 1.15 })));
+  // 木：葉のかたまりを5つ重ねて、幹を付ける。風で少しゆれる
+  const leafGeo = mergeGeometries([[0, 0.5, 0, 0.25], [0.16, 0.4, 0.07, 0.18], [-0.16, 0.42, 0.06, 0.19], [0.02, 0.4, -0.16, 0.19], [0.03, 0.68, 0.02, 0.17]].map(([x, y, z, q]) => new THREE.IcosahedronGeometry(q, q > 0.2 ? 2 : 1).translate(x, y, z)));
+  const treeList = trees.map((t, i) => ({ x: t.x, z: t.z, ry: i * 2.4, s: 0.92 + 0.22 * ((i * 0.618) % 1) })), treeMesh = instanced(leafGeo, toon({ kind: 'leaf' }), treeList); treeMesh.frustumCulled = false;
+  const trunks = instanced(new THREE.CylinderGeometry(0.032, 0.048, 0.34, 8).translate(0, 0.17, 0), toon({ color: '#8a6a4a' }), treeList); world.add(trunks);
   colorize(treeMesh, ['#62bd55', '#4fa84a', '#79c95e'], 3); world.add(treeMesh);
+
+  // ---------- 川の柵、道ばたの花、電柱と電線、鳥 ----------
+  const banks = [RX0 - 0.13, RX1 + 0.13], posts = [], bars = []; for (const x of banks) for (const [z0, z1] of [[-S + 0.1, AZ0 - 0.3], [AZ1 + 0.3, S - 0.1]]) { const n = Math.round((z1 - z0) / 0.55); for (let i = 0; i <= n; i++) posts.push({ x, y: 0.09, z: z0 + ((z1 - z0) * i) / n, sx: 0.026, sy: 0.18, sz: 0.026 }); for (const y of [0.1, 0.17]) bars.push({ x, y, z: (z0 + z1) / 2, sx: 0.018, sy: 0.018, sz: z1 - z0 }); }
+  world.add(instanced(new THREE.BoxGeometry(1, 1, 1), toon({ color: '#eef1f2' }), [...posts, ...bars]));
+  const petals = Array.from({ length: 160 }, (_, i) => { const q = mulberry32(900 + i), z = -7.6 + q() * 15.2; return { x: i % 2 ? RX0 - 0.26 - q() * 0.12 : RX1 + 0.26 + q() * 0.12, y: 0.03, z: Math.abs(z - CROSS.z) < 1.15 ? z + 3 : z, sx: 0.02 + q() * 0.014, sy: 0.022, sz: 0.02 + q() * 0.014 }; });
+  const flowers = instanced(new THREE.SphereGeometry(1, 8, 6), noOutline(toon({ color: '#ffffff' })), petals); colorize(flowers, ['#f29bb4', '#ffd75e', '#ffffff', '#f2785c', '#6fbf5a', '#6fbf5a'], 6); flowers.castShadow = false; world.add(flowers);
+  const PX = BX0 - 0.42, PZ = [-7.4, -4.0, -0.4, 2.7, 6.2], PH = 1.85; world.add(instanced(mergeGeometries([new THREE.CylinderGeometry(0.03, 0.042, PH, 8).translate(0, PH / 2, 0), new THREE.BoxGeometry(0.46, 0.035, 0.035).translate(0, PH - 0.12, 0), new THREE.BoxGeometry(0.34, 0.03, 0.03).translate(0, PH - 0.3, 0), new THREE.CylinderGeometry(0.055, 0.055, 0.16, 10).translate(0.09, PH - 0.5, 0)]), toon({ color: '#8d9198' }), PZ.map((z) => ({ x: PX, z }))));
+  const wire = []; for (let i = 0; i < PZ.length - 1; i++) for (const [dx, y] of [[-0.21, PH - 0.09], [0, PH - 0.09], [0.21, PH - 0.09], [0.15, PH - 0.28]]) for (let k = 0; k < 10; k++) for (const u of [k / 10, (k + 1) / 10]) wire.push(PX + dx, y - 0.64 * u * (1 - u), PZ[i] + (PZ[i + 1] - PZ[i]) * u);
+  world.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(wire, 3)), noOutline(new THREE.LineBasicMaterial({ color: '#30353f', transparent: true, opacity: 0.75 }))));
+  const NB = 6, wing = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.045, 0, 0, 0.05, 0.2, 0.02, -0.03], 3)), birds = new THREE.InstancedMesh(wing, noOutline(new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide })), NB * 2); birds.frustumCulled = false; world.add(birds);
 
   // ---------- 街灯（夜にともる） ----------
   const LAMPS = [[-6.4, AZ0 - 0.35], [-2.8, AZ1 + 0.35], [RX0 - 0.7, AZ0 - 0.35], [RX1 + 0.7, AZ1 + 0.35], [5.2, AZ0 - 0.35], [RX0 - 0.7, -4.6], [RX1 + 0.7, 5.6]];
@@ -224,10 +238,10 @@ export function createTown(paint) {
   });
 
   // ---------- 車 ----------
-  const carGeo = new THREE.BoxGeometry(0.42, 0.18, 0.24).translate(0, 0.14, 0);
+  const carGeo = mergeGeometries([new THREE.BoxGeometry(0.42, 0.13, 0.24).translate(0, 0.125, 0), new THREE.BoxGeometry(0.2, 0.025, 0.2).translate(-0.03, 0.305, 0)]);   // 車体と屋根
   const cars = [{ lane: AZ0 + 0.35, dir: 1, ph: 0.1, sp: 1.3 }, { lane: AZ1 - 0.35, dir: -1, ph: 0.55, sp: 1.1 }, { lane: AZ0 + 0.35, dir: 1, ph: 0.62, sp: 1.2 }, { lane: AZ1 - 0.35, dir: -1, ph: 0.05, sp: 1.25 }];
   const carMesh = new THREE.InstancedMesh(carGeo, toon(), cars.length); colorize(carMesh, ['#e2483e', '#ffffff', '#3a78c9', '#f2c53d'], 4);
-  const carTop = new THREE.InstancedMesh(new THREE.BoxGeometry(0.24, 0.1, 0.2).translate(-0.02, 0.28, 0), toon({ color: '#2d3a4a' }), cars.length);
+  const carTop = new THREE.InstancedMesh(mergeGeometries([new THREE.CylinderGeometry(0.105 * 1.18, 0.13 * 1.18, 0.11, 4).rotateY(Math.PI / 4).scale(1.18, 1, 0.98).translate(-0.02, 0.24, 0), ...[[-0.13, 0.115], [0.13, 0.115], [-0.13, -0.115], [0.13, -0.115]].map(([x, z]) => new THREE.CylinderGeometry(0.052, 0.052, 0.03, 14).rotateX(Math.PI / 2).translate(x, 0.055, z))]), toon({ color: '#2d3a4a' }), cars.length);
   carMesh.castShadow = carTop.castShadow = true; world.add(carMesh, carTop);
   // ライト（前は白、後ろは赤）。夜に光る
   const headMat = noOutline(new THREE.MeshBasicMaterial({ color: '#fff6dc' })), tailMat = noOutline(new THREE.MeshBasicMaterial({ color: '#ff4a32' }));
@@ -328,6 +342,12 @@ export function createTown(paint) {
       if (i < 2) { const b = beams[i]; b.position.set(x + fx * 0.25, 0.18, c.lane); b.target.position.set(x + fx * 3, 0, c.lane); b.intensity = vis ? 8 * lampOn : 0; }
     });
     for (const m of [carMesh, carTop, heads, tails]) m.instanceMatrix.needsUpdate = true;
+    // 木は風でゆれ、鳥は昼だけ飛ぶ。雲の影も昼だけ
+    CLOUD.value = day; const gust = 0.022 + 0.05 * s.rain;
+    treeList.forEach((q, i) => { o.position.set(q.x, 0, q.z); o.rotation.set(gust * Math.sin(AMB.value * 1.3 + q.z * 0.8 + q.x), q.ry, gust * Math.sin(AMB.value * 1.7 + q.z * 0.6)); o.scale.setScalar(q.s); o.updateMatrix(); treeMesh.setMatrixAt(i, o.matrix); }); treeMesh.instanceMatrix.needsUpdate = true;
+    birds.visible = day > 0.5;
+    if (birds.visible) { for (let i = 0; i < NB; i++) { const u = (AMB.value * 0.028 + (i < 4 ? 0.1 + i * 0.022 : 0.62 + i * 0.02)) % 1, side = i % 2 ? 1 : -1; for (const w of [0, 1]) { o.position.set(-13 + 26 * u, 2.7 + 0.25 * Math.sin(u * 20 + i), -4.6 + i * 0.42 * side + 6 * u); o.rotation.set(0, (w ? Math.PI : 0) + 0.25, 0.55 * Math.sin(AMB.value * 7 + i * 1.3)); o.scale.set(1, 1, w ? -1 : 1); o.updateMatrix(); birds.setMatrixAt(i * 2 + w, o.matrix); } } birds.instanceMatrix.needsUpdate = true; }
+    o.scale.setScalar(1);
     // 湯けむり
     for (let i = 0; i < NP; i++) {
       const sp = SPOTS[Math.floor(i / 7)], k = i % 7, life = 4.2, a = (((t + k * (life / 7) + i * 0.37) / life) % 1);

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { AMB, toon, noOutline } from './toon.js';
 import { smooth, clamp01, CROSS, RX0, RX1, RFLOOR, AZ0, AZ1, LOT, PAL } from './town.js';
 import { boxGeo, boxPoints, stroke } from './box.js';
-import { person, label } from './se.js';
+import { person, label, walk } from './se.js';
 import { designSheet, orderSheet } from './sheet.js';
 
 // つなぎ（設計図ができる・建設会社が決まる）と、3つ目の仕事「営業」。
@@ -111,7 +111,7 @@ export function createEi(scene) {
     const big = THREE.MathUtils.lerp(1.3, 1.6, smooth(Q0 - 0.8, Q0 + 1, t) * (1 - smooth(-0.6, 1, end)));
     PLACE.forEach(([q, x, z], i) => {
       const come = i ? smooth(Q0 - 2.2, Q0 - 0.2, t) : smooth(HIRE + 0.4, HIRE + 2.4, t), nod = !i && end >= 0 && end < 1.4 ? 0.4 * Math.sin(end * 11) ** 2 * (1 - end / 1.4) : 0;
-      q.g.visible = come > 0; q.g.scale.setScalar(big); q.g.position.set(x - (1 - come) * 2.4, 0.02 * Math.abs(Math.sin(t * 9 + i)) * (come < 1 ? 1 : 0), z);
+      walk(q, Math.min(1, 5 * come * (1 - come)), t * 9 + i); q.g.visible = come > 0; q.g.scale.setScalar(big); q.g.position.set(x - (1 - come) * 2.4, 0.02 * Math.abs(Math.sin(t * 9 + i)) * (come < 1 ? 1 : 0), z);
       const talk = !i && v.who === BUILDER, joy = end >= 1.6 && end < 3.6 ? Math.abs(Math.sin((end - 1.6) * 5.2 + i * 0.4)) * (1 - (end - 1.6) / 2) : 0, show = i && p > 0 && end < 0 ? 1.4 : 0;
       q.head.rotation.x = nod + 0.03 * Math.sin(AMB.value * 1.3 + i * 2); q.head.rotation.z = talk && v.key === 'q' ? 0.28 : 0; q.g.position.y += joy * 0.14;
       const ex = talk ? 0.5 + 0.22 * Math.sin(t * 3) : 0; q.armR.rotation.set(-1.5 * ex - show - 2.2 * joy, 0, 0.16 + 0.1 * ex); q.armL.rotation.set(-0.5 * ex - 2.2 * joy, 0, -0.16);

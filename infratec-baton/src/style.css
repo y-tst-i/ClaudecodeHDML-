@@ -8,6 +8,7 @@
 html, body { margin: 0; height: 100%; background: #fff; color: var(--ink); font-family: var(--font); overflow: hidden; -webkit-font-smoothing: antialiased; }
 #stage { position: fixed; inset: 0; touch-action: none; }
 #stage canvas { display: block; width: 100%; height: 100%; }
+#stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 100% at 50% 45%, rgba(24,34,66,0) 62%, rgba(24,34,66,0.2) 100%); }   /* 四すみを少しだけ暗くして、まん中に目を集める */
 #ui { position: fixed; inset: 0; pointer-events: none; }
 #ui button, #ui .panel { pointer-events: auto; }
 

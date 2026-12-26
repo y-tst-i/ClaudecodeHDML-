@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { AMB, toon } from './toon.js';
 import { smooth, clamp01, S, CROSS, RX0, RX1, RFLOOR, AZ0, AZ1, LOT, PAL } from './town.js';
 import { boxGeo, makeTruck, stroke } from './box.js';
-import { person } from './se.js';
+import { person, walk } from './se.js';
 import { TRACK } from './ei.js';
 import { createBaton } from './baton.js';
 
@@ -69,8 +69,8 @@ export function createFin(scene) {
   const truck = makeTruck(PAL.blue); truck.scale.setScalar(1.75); truck.rotation.y = Math.PI; root.add(truck);
   // ---------- 人：6つの仕事の人と、町の人 ----------
   const crew = JOBS.map((j, i) => { const p = person({ coat: j.c, pants: '#2b3040', helmet: '#ffffff' }); p.g.scale.setScalar(1.3); p.g.position.set(-2.0 + i * 0.52, 0, 2.05); p.g.rotation.y = 0.9 - i * 0.08; root.add(p.g); return p; });
-  const folk = [['#d96a7c', '#4a4640', 1.15], ['#6aa6b8', '#5b4a3c', 0.85], ['#e8c25a', '#3b4c6e', 0.8], ['#8a77b0', '#4a4640', 1.1]].map(([coat, pants, k]) => { const p = person({ coat, pants }); p.g.scale.setScalar(k); root.add(p.g); return p; });
-  const trio = [['#e8c25a', '#3b4c6e', 1.0], ['#8a3f4d', '#33343c', 1.3], ['#7a6aa0', '#4a4640', 1.15]].map(([coat, pants, k], i) => { const p = person({ coat, pants }); p.g.scale.setScalar(k); p.g.position.set(...VOICES[i].at); root.add(p.g); return p; });
+  const folk = [['#d96a7c', '#4a4640', 1.15], ['#6aa6b8', '#5b4a3c', 0.85], ['#e8c25a', '#3b4c6e', 0.8], ['#8a77b0', '#4a4640', 1.1]].map(([coat, pants, k], i) => { const p = person({ coat, pants, style: i % 2 ? 'short' : 'bob', hair: ['#5a4034', '#3a3230', '#2b2523', '#7a5a44'][i] }); p.g.scale.setScalar(k); root.add(p.g); return p; });
+  const trio = [['#e8c25a', '#3b4c6e', 1.0], ['#8a3f4d', '#33343c', 1.3], ['#7a6aa0', '#4a4640', 1.15]].map(([coat, pants, k], i) => { const p = person({ coat, pants, ...[{}, { style: 'bun' }, { style: 'bun', hair: '#c9c4bd' }][i] }); p.g.scale.setScalar(k); p.g.position.set(...VOICES[i].at); root.add(p.g); return p; });
   // ---------- 6つのバトン ----------
   const six = JOBS.map((j) => { const b = createBaton([[j.c, j.c]]); scene.add(b.group); return b; }), F = new THREE.Vector3(), R = new THREE.Vector3(), Q = new THREE.Quaternion(), EU = new THREE.Euler();
 
@@ -89,8 +89,8 @@ export function createFin(scene) {
     truck.position.set(lerp(9.5, 4.5, 1 - (1 - clamp01((t - 0.5) / 2.8)) ** 3) + 7 * clamp01((after - 0.2) / 2) ** 2, 0.01 * Math.abs(Math.sin(t * 22)) * (t < 3.2 ? 1 : 0), 1.35); truck.visible = after < 2.2;
     // 人：喜ぶ、町の人が橋をわたる
     crew.forEach((p, i) => { const k = after - 0.9 - i * 0.12, joy = k >= 0 && k < 3 ? Math.abs(Math.sin(k * 5.2)) * (1 - k / 3) : 0, fit = e >= 0 && e < 1.6 ? 0.6 * (1 - e / 1.6) : 0; p.g.position.y = 0.18 * joy; const up = Math.max(joy, fit); p.armL.rotation.set(-2.6 * up, 0, -0.16); p.armR.rotation.set(-2.6 * up, 0, 0.16); p.head.rotation.x = 0.03 * Math.sin(AMB.value * 1.4 + i * 1.7); });
-    folk.forEach((p, i) => { const go = after - 2.2 - i * 0.55; p.g.visible = go > 0; if (!p.g.visible) return; const dir = i % 2 ? -1 : 1, x = dir * (-1.6 + (go * 0.62) % 7.4) + (dir < 0 ? 3.6 : 0); p.g.position.set(x, 0.03 * Math.abs(Math.sin(go * 7 + i)), i % 2 ? 0.34 : 0.52); p.g.rotation.y = (dir * Math.PI) / 2; const s = 0.6 * Math.sin(go * 7 + i); p.armL.rotation.x = s; p.armR.rotation.x = -s; });
-    trio.forEach((p, i) => { const k = t - hearAt(a) + 1.6 - i * 0.2, h = a.hear.find((x) => x.i === i), q = h ? t - h.t : -1, talk = q >= 0 && q < 2.4 ? 1 - q / 2.4 : 0; p.g.visible = k > 0; if (!p.g.visible) return; const go = 1 - smooth(0, 1.4, k), [x, , z] = VOICES[i].at; p.g.position.set(x + go * (i ? 2.0 : -1.8), 0.04 * go * Math.abs(Math.sin(k * 12)) + 0.2 * talk * Math.abs(Math.sin(q * 6)), z); p.g.rotation.y = go > 0.02 ? (i ? -1 : 1) * 1.5 : 0.15; p.armL.rotation.x = p.armR.rotation.x = -2.5 * talk; p.head.rotation.x = 0.03 * Math.sin(AMB.value * 1.4 + i * 1.3); });
+    folk.forEach((p, i) => { const go = after - 2.2 - i * 0.55; p.g.visible = go > 0; if (!p.g.visible) return; const dir = i % 2 ? -1 : 1, x = dir * (-1.6 + (go * 0.62) % 7.4) + (dir < 0 ? 3.6 : 0); p.g.position.set(x, 0.03 * Math.abs(Math.sin(go * 7 + i)), i % 2 ? 0.34 : 0.52); p.g.rotation.y = (dir * Math.PI) / 2; walk(p, 1, go * 7 + i); });
+    trio.forEach((p, i) => { const k = t - hearAt(a) + 1.6 - i * 0.2, h = a.hear.find((x) => x.i === i), q = h ? t - h.t : -1, talk = q >= 0 && q < 2.4 ? 1 - q / 2.4 : 0; p.g.visible = k > 0; if (!p.g.visible) return; const go = 1 - smooth(0, 1.4, k), [x, , z] = VOICES[i].at; walk(p, Math.min(1, go * 3), k * 12); p.g.position.set(x + go * (i ? 2.0 : -1.8), 0.04 * go * Math.abs(Math.sin(k * 12)) + 0.2 * talk * Math.abs(Math.sin(q * 6)), z); p.g.rotation.y = go > 0.02 ? (i ? -1 : 1) * 1.5 : 0.15; p.armL.rotation.x = p.armR.rotation.x = -2.5 * talk; p.head.rotation.x = 0.03 * Math.sin(AMB.value * 1.4 + i * 1.3); });
     // 6つのバトン：画面の手前に、立ててならべる。選ぶと1本が前へ出る
     const c = t - endOf(a), show = smooth(0, 0.9, c), pk = a.pick ? smooth(0, 0.7, t - a.pick.t) : 0;
     six.forEach((b, i) => {

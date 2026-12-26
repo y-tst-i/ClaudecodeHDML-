@@ -47,12 +47,12 @@ export function state(t, a) {
 // ---------- 傘をさした3人 ----------
 export function createVoices(scene) {
   const root = new THREE.Group(); scene.add(root);
-  const mk = (coat, pants, umb, k) => {
-    const p = person({ coat, pants }), add = (geo, col, pos) => { const m = new THREE.Mesh(geo, toon({ color: col })); m.position.set(...pos); m.castShadow = true; u.add(m); return m; }, u = new THREE.Group(); p.g.add(u);
+  const mk = (coat, pants, umb, k, look = {}) => {
+    const p = person({ coat, pants, ...look }), add = (geo, col, pos) => { const m = new THREE.Mesh(geo, toon({ color: col })); m.position.set(...pos); m.castShadow = true; u.add(m); return m; }, u = new THREE.Group(); p.g.add(u);
     u.position.set(0.12, 0.42, 0.06); u.rotation.z = -0.1; add(new THREE.CylinderGeometry(0.009, 0.009, 0.52, 8), '#3b4048', [0, 0.22, 0]);
     add(new THREE.SphereGeometry(0.3, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.42).scale(1, 0.62, 1), umb, [0, 0.32, 0]); p.armR.rotation.set(-1.7, 0, 0.1); p.g.scale.setScalar(k); root.add(p.g); return { ...p, u };
   };
-  const P = [mk('#e8c25a', '#3b4c6e', PAL.y, 1.9), mk('#8a3f4d', '#33343c', PAL.r, 2.3), mk('#7a6aa0', '#4a4640', '#8fb6d9', 2.1)];
+  const P = [mk('#e8c25a', '#3b4c6e', PAL.y, 1.9), mk('#8a3f4d', '#33343c', PAL.r, 2.3, { style: 'bun' }), mk('#7a6aa0', '#4a4640', '#8fb6d9', 2.1, { style: 'bun', hair: '#c9c4bd' })];
   P.forEach((p, i) => p.g.position.set(...VOICES[i].at));
   function update(on, t, a) {
     root.visible = on && t > T.fall + 1.5; if (!root.visible) return;

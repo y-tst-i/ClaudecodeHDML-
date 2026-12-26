@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AMB, toon, noOutline } from './toon.js';
+import { useRig, AMB, toon, noOutline } from './toon.js';
 import { smooth, clamp01, PAL } from './town.js';
 import { boxGeo, boxPoints, makeTruck, stroke } from './box.js';
 import { person, label } from './se.js';
@@ -65,7 +65,7 @@ export function camParams(t, a, aspect) {
 }
 
 export function createPm() {
-  const scene = new THREE.Scene(), SKY = new THREE.Color('#dfe8ec'), NIGHT = new THREE.Color('#33415f'); scene.background = SKY.clone();
+  useRig('room'); const scene = new THREE.Scene(), SKY = new THREE.Color('#dfe8ec'), NIGHT = new THREE.Color('#33415f'); scene.background = SKY.clone();
   const amb = new THREE.AmbientLight('#dfe7f5', 1.25), sun = new THREE.DirectionalLight('#fff1d6', 2.0); sun.position.set(-5, 9, 8); sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -4, near: 1, far: 30 }); sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02; scene.add(amb, sun);
   const B = (w, h, d) => new THREE.BoxGeometry(w, h, d), add = (geo, col, p, parent = scene) => { const m = new THREE.Mesh(geo, toon({ color: col })); m.position.set(...p); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
@@ -81,6 +81,10 @@ export function createPm() {
   const yard = new THREE.Group(); scene.add(yard); for (const [x, z] of [[1.25, 4.7], [1.25, 5.75]]) { add(B(1.3, 0.12, 0.8), '#b98d5a', [x, 0.08, z], yard); const m = add(boxGeo(0.5, 0.42, 0.08, 0.05, 1.05), '#cfccc3', [x, 0.14, z], yard); m.rotation.y = Math.PI / 2; }
   for (let i = 0; i < 7; i++) add(new THREE.CylinderGeometry(0.035, 0.035, 1.9, 8).rotateX(Math.PI / 2), '#8a5a3c', [-1.45 + (i % 4) * 0.08 + (i > 3 ? 0.04 : 0), 0.13 + (i > 3 ? 0.07 : 0), 5.3], yard); for (const z of [4.7, 5.9]) add(B(0.6, 0.09, 0.1), '#b98d5a', [-1.32, 0.045, z], yard);
   for (const z of [1.15, -3.4]) noOutline(add(B(30, 0.012, 0.08), PAL.y, [0, 0.007, z]).material);
+  // 安全第一の幕、奥に積んだ製品、床のしま模様
+  { const c = document.createElement('canvas'); c.width = 1024; c.height = 192; const g = c.getContext('2d'), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; const paint = () => { g.fillStyle = '#fbfbf7'; g.fillRect(0, 0, 1024, 192); g.fillStyle = '#1f8a4c'; g.fillRect(74, 62, 128, 68); g.fillRect(104, 32, 68, 128); g.fillStyle = '#1f2a24'; g.font = '900 124px "Noto Sans JP", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.letterSpacing = '40px'; g.fillText('安全第一', 640, 102); tex.needsUpdate = true; }; paint(); document.fonts?.load('900 124px "Noto Sans JP"', '安全第一').then(paint, () => {}); const m = add(B(1.86, 0.35, 0.05), '#ffffff', [1.0, 2.42, -4.3]); m.material = [0, 1, 2, 3, 4, 5].map((i) => toon(i === 4 ? { map: tex } : { color: '#fbfbf7' })); }
+  for (const [x, n] of [[-5.6, 3], [-4.35, 2], [5.3, 3], [6.55, 2]]) for (let i = 0; i < n; i++) { const m = add(boxGeo(1.05, 0.62, 0.1, 0.07, 0.9), '#cfccc3', [x, 0.08 + i * 0.7, -3.2]); add(B(0.95, 0.07, 0.1), '#b98d5a', [x, 0.04 + i * 0.7, -2.9]); m.rotation.y = i % 2 ? 0.02 : -0.02; }
+  { const n = 30, m = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.13, 0.17).rotateX(-Math.PI / 2), noOutline(toon({ color: '#ffffff' })), n * 2), c = new THREE.Color(), q = new THREE.Object3D(); for (let i = 0; i < n * 2; i++) { const k = i % n; q.position.set(-1.95 + k * 0.13, 0.009, i < n ? -0.98 : 0.98); q.updateMatrix(); m.setMatrixAt(i, q.matrix); m.setColorAt(i, c.set(k % 2 ? '#2b2f36' : PAL.y)); } m.receiveShadow = true; scene.add(m); }
   const crane = new THREE.Group(); scene.add(crane); add(B(18, 0.24, 0.2), PAL.o, [0, 3.75, 0], crane); const troll = add(B(0.4, 0.2, 0.36), '#3b4048', [0, 3.58, 0], crane), wire = add(B(0.03, 1, 0.03), '#23262b', [0, 3, 0], crane);
   // ---------- 型：左右と手前の板が開く ----------
   const S = 0.5, BW = 2.1, BH = 1.5, BT = 0.24, W = BW * S, H = BH * S, LEN = 0.95, SHORT = 0.8;
