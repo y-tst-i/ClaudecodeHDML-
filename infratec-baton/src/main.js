@@ -350,6 +350,16 @@ function draw(scene, t, clock, s) {
   if (scene === 'look') { look.update(t, st.look); outline.render(look.scene, cam); return; }
   voices.update(scene === 'storm', t, st.town); se.update(scene === 'se', t, st.ans, cam); ei.update(scene === 'ei', t, st.site, cam); fin.update(scene === 'fin', t, st.last, cam); deli.update(scene === 'deli', t, st.trip); town.update(clock, s); outline.render(town.scene, cam);
 }
+// iPhone は、画面のいちばん下（ホームバーの所）に絵を置けず、ページの地の色が出ることがある。
+// そこが白い帯に見えないよう、絵の下端の色を1秒に1回だけ読んで、地の色を合わせる
+const gl = renderer.getContext(), edge = new Uint8Array(4); let toned = -1e9, toneOf = '';
+function tone(at) {
+  if (at - toned < 1000 && toneOf === st.phase) return; toned = at; toneOf = st.phase;
+  const N = 9, row = []; for (let i = 0; i < N; i++) { gl.readPixels(Math.floor(((i + 0.5) / N) * gl.drawingBufferWidth), 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, edge); row.push([edge[0], edge[1], edge[2]]); }
+  const c = row.sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2])[N >> 1];   // 平均だと手前の物の色がまざるので、明るさの順で真ん中の色を使う
+  const veil = st.phase === 'intro' || (st.phase === 'next' && document.body.classList.contains('day')) ? [255, 0.94] : st.phase === 'next' ? [18, 0.9] : [0, 0];   // 表紙と幕間は、上に重ねた幕の色に寄せる
+  document.documentElement.style.background = document.body.style.background = `rgb(${c.map((v) => Math.round(v * (1 - veil[1]) + veil[0] * veil[1])).join(',')})`;
+}
 let drawn = 0, slow = 0;
 function frame(at) {
   requestAnimationFrame(frame);
@@ -505,7 +515,7 @@ function frame(at) {
     $('take').classList.toggle('on', !!v.take); $('take').textContent = '次のバトンを受けとる'; document.body.classList.add('relay', 'day');
   }
   fit(); audio.set(s);
-  draw(st.phase === 'next' ? FROM[st.job] : st.phase, st.phase === 'next' ? st.leave : t, clock, s);
+  draw(st.phase === 'next' ? FROM[st.job] : st.phase, st.phase === 'next' ? st.leave : t, clock, s); tone(at);
 }
 
 // 途中から始める時に、その手前の場面を「やり終えた形」にする（受けとる画面のうしろに見える絵）

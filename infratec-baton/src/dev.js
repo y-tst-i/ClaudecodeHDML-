@@ -79,10 +79,10 @@ export function createDev(paint) {
   for (const m of [heads, shafts]) { m.frustumCulled = false; m.renderOrder = 10; scene.add(m); }
 
   const truck = makeTruck(PAL.o); truck.scale.setScalar(2.1); scene.add(truck);
-  // 人：あなた（開発）と、設計
-  const you = person({ coat: PAL.y, pants: '#2b3040', helmet: '#ffffff' }), mate = person({ coat: PAL.g, pants: '#2b3040', helmet: '#ffffff' });
+  // 人：あなた（開発）と、同じ仕事の先輩
+  const you = person({ coat: PAL.y, pants: '#2b3040', helmet: '#ffffff' }), mate = person({ coat: PAL.y, pants: '#2b3040', helmet: '#ffffff' });
   for (const [p, x, ry] of [[you, -1.42, 0.9 + Math.PI / 2], [mate, 1.62, -0.9 - Math.PI / 2]]) { p.g.position.set(x, 0, 2.3); p.g.rotation.y = ry; p.g.scale.setScalar(1.45); scene.add(p.g); }
-  const ty = label('あなた', true), tm = label('設計'); for (const [s, p] of [[ty, you], [tm, mate]]) { s.scale.multiplyScalar(1.3); s.position.set(p.g.position.x, 1.3, 2.3); scene.add(s); }
+  const ty = label('あなた', true), tm = label('先輩'); for (const [s, p] of [[ty, you], [tm, mate]]) { s.scale.multiplyScalar(1.3); s.position.set(p.g.position.x, 1.3, 2.3); scene.add(s); }
 
   const tags = [label('鉄筋を増やした箱', true), label('壁を厚くした箱', true)]; for (const s of tags) { s.scale.multiplyScalar(1.5); scene.add(s); }
   const baton = createBaton(); scene.add(baton.group);

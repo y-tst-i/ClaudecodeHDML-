@@ -31,7 +31,7 @@ export function view(t, a) {
   if (a.traced === null) return { key: 'q', title: '箱の形を、\n指でなぞる。', sub: '点線の、どこから始めてもいい。', hint: '点線をなぞる' };
   const d = t - a.traced, l = a.fit.at(-1), e = t - okAt(a);
   if (d < RISE) return { key: 'r', title: '図面の線が、\nそのまま製品になる。', sub: '壁の厚さも鉄筋の量も、計算して決めている。' };
-  if (d < RISE + LAY) return { key: 'l', title: 'つないでみると、\n3本目が入らない。', sub: 'つなぎ目は、1か所で5mmずつ伸びる。' };
+  if (d < RISE + LAY) return { key: 'l', title: 'つないでみると、\n3本目が入らない。', sub: 'つなぎ目1か所ごとに、5mm長くなる。' };
   if (e >= 0) return { key: 'e0', title: 'ぴったり、\n収まった。', sub: 'つなぎ目2つ分の10mmを、図面で先に見ておく。', good: 1 };
   if (l && t < l.t + DROP) return { key: 'd' + a.fit.length, title: `3本目を、\n${l.mm}mm短くする。`, sub: '図面の上で、もう一度つなぐ。', panel: 1, busy: 1 };
   if (l) return { key: 'n' + a.fit.length, title: l.mm < 10 ? 'まだ、5mm\nはみ出す。' : 'こんどは、\nすき間ができた。', sub: l.mm < 10 ? 'つなぎ目は、いくつある？' : '5mm、短くしすぎた。', panel: 1, bad: 1 };
@@ -91,9 +91,9 @@ export function createDs() {
   const over = new THREE.Mesh(B(1, 0.96, 1.42), noOutline(new THREE.MeshBasicMaterial({ color: '#e2452c', transparent: true, opacity: 0.7, depthTest: false }))); over.renderOrder = 12; scene.add(over);
   const small = (txt, dark) => { const s = label(txt, dark); s.scale.multiplyScalar(0.95); scene.add(s); return s; };
   const long = [small('2,000'), small('2,000'), small('2,000')], cut = CUTS.map((mm) => small((2000 - mm).toLocaleString('en-US'), true)), five = [small('5mm', true), small('5mm', true)], span = small('現場の長さ 6,000mm'), bad = [small('10mm はみ出す', true), small('5mm はみ出す', true), small('5mm のすき間', true)];
-  // ---------- 人：あなた（設計）と、開発 ----------
-  const you = person({ coat: PAL.g, pants: '#2b3040' }), mate = person({ coat: PAL.y, pants: '#2b3040' });
-  const ty = label('あなた', true), tm = label('開発');
+  // ---------- 人：あなた（設計）と、同じ仕事の先輩 ----------
+  const you = person({ coat: PAL.g, pants: '#2b3040' }), mate = person({ coat: PAL.g, pants: '#2b3040' });
+  const ty = label('あなた', true), tm = label('先輩');
   for (const [p, s, x, ry] of [[you, ty, -1.62, 2.7], [mate, tm, 1.7, -2.6]]) { p.g.position.set(x, 0, 1.9); p.g.rotation.y = ry; p.g.scale.setScalar(1.45); s.scale.multiplyScalar(1.2); s.position.set(x, 1.24, 1.9); scene.add(p.g, s); }
   const baton = createBaton(); scene.add(baton.group);
 

@@ -262,5 +262,6 @@ body.relay #say { top: 136px; }
   body.relay #say { top: 120px; }
 }
 @media (max-height: 620px) { #memo article { padding: 24px 24px 16px; } #memo h2 { margin-bottom: 8px; font-size: 28px; } #memo dl { line-height: 22px; } #memo blockquote { margin: 8px 0 16px; padding: 8px 16px; } }
+@media (min-width: 721px) and (max-height: 520px) { #memo article { width: min(720px, calc(100% - 32px)); max-height: calc(100% - 16px); padding: 16px 24px; } #memo dt, #memo dd { padding: 4px 0; } }
 @media (max-width: 720px) and (max-height: 620px) { #sheet { height: 176px; } #rules, #rules b { font-size: 12px; line-height: 20px; } #memo article { padding: 24px 16px 16px; } }
 @media (prefers-reduced-motion: reduce) { #say.on, .panel.on { transition: none; } }
