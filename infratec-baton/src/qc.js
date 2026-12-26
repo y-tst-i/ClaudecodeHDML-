@@ -54,7 +54,7 @@ export function view(t, a) {
 export const BATON = new THREE.Vector3(0, 3.5, 1.3);
 export const state = (t, a) => ({ night: 0, day: 1, flash: 0, rain: 0, level: 0, flood: 0, pad: 0.05, baton: a.stop === null ? 0 : smooth(-0.2, 1.2, t - a.stop - E0 - E1), batonTint: 6 });
 export function camParams(t, a, aspect) {
-  const wide = aspect >= 0.8, tv = 0.5735, dist = Math.max(4.95 / (tv * aspect), 10.4), w = dist * tv * aspect, k = smooth(0, 3, t), near = 0.09 * load(t, a);
+  const wide = aspect >= 0.8, tv = 0.5735, dist = Math.max(4.95 / (tv * aspect), 10.4), w = dist * tv * aspect, k = smooth(0, 3, t), near = (wide ? 0.02 : 0.09) * load(t, a);
   return { yaw: 0.1 + 0.03 * Math.sin(AMB.value * 0.17), pitch: 0.2 + 0.1 * (1 - k), dist: dist * (1 + 0.2 * (1 - k) - near), x: wide ? -w * 0.17 : 0, y: wide ? 1.95 : 1.5, z: 0 };
 }
 
