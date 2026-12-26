@@ -30,7 +30,7 @@ export function view(t, a) {
   if (t < HIRE) return { key: 'i0', title: '工事の設計図が、\nできあがった。', sub: '建設コンサルタントがまとめて、町の役所へ届ける。' };
   if (t < Q0) return { key: 'i1', title: '工事を受け持つ、\n建設会社が決まった。', sub: '町の役所が、工事を頼む会社を決める。' };
   const e = a.done === null ? -1 : t - a.done, p = pullAt(a), l = a.hear.at(-1), n = a.hear.length;
-  if (e >= FILL + YES) return { key: 'e3', title: '注文が、決まった。', sub: '聞いた困りごとが、そのまま注文書の条件になる。' };
+  if (e >= FILL + YES) return { key: 'e3', title: '注文が、決まった。', sub: '聞いた困りごとへの答えを、注文書にも書いておく。' };
   if (e >= FILL) return { key: 'e2', who: BUILDER, title: '「それなら、できる。\nお願いするよ。」', sub: '困りごとを聞いて、それに合う入れ方を提案した。' };
   if (e >= 0) return { key: 'e1', title: '奥まで、入った。', sub: '残りの箱も、同じようにすべらせる。' };
   if (t >= p) return { key: 'p', title: '手前に降ろして、\n奥へすべらせる。', sub: 'レールの中の鋼の球にのせると、重い箱も動く。', hint: t >= p + LOWER ? '箱を、奥へ引っぱる' : '' };
@@ -47,7 +47,8 @@ export function state(t, a) {
 export function camParams(t, a, aspect) {
   const wide = aspect >= 0.8, tv = 0.5735, W = tv * aspect, sway = Math.sin(AMB.value * 0.13) * 0.04, e = a.done === null ? -99 : t - a.done;
   const mk = (yaw, pitch, w, min, x, y, z, side) => { const dist = Math.max(w / W, min); return { yaw: yaw + sway, pitch, dist, x: wide ? x - dist * W * side : x, y, z }; };
-  const A = mk(0.34, 0.5, 4.6, 8.4, wide ? 2.6 : 2.0, 0.1, 1.0, 0.16), B = mk(0.1, 0.78, 6.9, 11.4, wide ? 2.15 : 1.5, 0, wide ? 1.9 : 1.6, 0.17), C = mk(0.16, 0.66, 4.3, 8.4, 2.35, 0, 1.9, 0.18), D = mk(0.14, 0.5, 4.2, 8.0, wide ? 1.7 : 1.4, 0.2, 1.0, 0.17);
+  const low = wide || aspect < 0.52 ? 0 : 0.45;   // 短い画面のスマホは、人を文の下まで下げる
+  const A = mk(0.34, 0.5, 4.6, 8.4, wide ? 2.6 : 2.0, 0.1 + low, 1.0, 0.16), B = mk(0.1, 0.78, 6.9, 11.4, wide ? 2.15 : 1.5, 0, wide ? 1.9 : 1.6, 0.17), C = mk(0.16, 0.66, 4.3, 8.4, 2.35, 0, 1.9, 0.18), D = mk(0.14, 0.5, 4.2, 8.0, wide ? 1.7 : 1.4, 0.2 + low, 1.0, 0.17);
   let p = A; const mix = (q, k) => { p = Object.fromEntries(Object.keys(p).map((n) => [n, THREE.MathUtils.lerp(p[n], q[n], k)])); };
   mix(B, smooth(Q0 - 0.8, Q0 + 1.0, t)); mix(C, smooth(-0.4, 1.5, t - pullAt(a))); mix(D, smooth(FILL - 0.6, FILL + 1.0, e));
   return p;

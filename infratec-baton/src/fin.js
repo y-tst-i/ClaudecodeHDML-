@@ -37,7 +37,7 @@ export function view(t, a) {
   if (e < FIT) return { key: 'f', title: 'ぴったり、\n入った。', sub: '6つの仕事が、ここでつながった。', good: 1 };
   if (e < ROAD) return { key: 'w', title: '水が、\n流れだした。', sub: '雨の日も、この箱の中を通っていく。', good: 1 };
   if (e < ROAD + CARS) return { key: 'r', title: '道が、つながった。', sub: '水は下を流れ、車と人が上を通る。', good: 1 };
-  if (t < stayAt(a)) { const h = a.hear.at(-1), v = h && VOICES[h.i]; return h ? { key: 'v' + h.i, who: v.name, title: v.title, sub: v.sub, pitch: v.pitch } : { key: 'v', title: 'あの3人に、\nもう一度聞く。', sub: '大雨の夜に、困っていた人たち。', hint: '「！」の人をタップ' }; }
+  if (t < stayAt(a)) { const h = a.hear.at(-1), v = h && VOICES[h.i]; return h ? { key: 'v' + h.i, who: v.name, title: v.title, sub: v.sub, pitch: v.pitch } : { key: 'v', title: 'あの3人に、\nもう一度聞く。', sub: '大雨の夜に、困っていた人たち。', hint: '「！」の人を押す' }; }
   if (t < endOf(a)) return { key: 's', title: '見えなくなった箱が、\nこれから何十年も、\nこの町を支える。', sub: '気づく人は、ほとんどいない。それでも。' };
   return a.pick ? { key: 'p' + a.pick.i + a.pick.t, who: JOBS[a.pick.i].name, title: 'このバトンを、\nあなたに。', sub: JOBS[a.pick.i].line, end: 1 } : { key: 'c', title: 'あなたは、\nどのバトンを\n持ちたい？', sub: '上の「メモ」で、6つの仕事を見くらべられる。', choose: 1 };
 }
@@ -96,9 +96,9 @@ export function createFin(scene) {
     six.forEach((b, i) => {
       if (show <= 0) { b.group.visible = false; return; }
       const d = 8, vh = 2 * d * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2), vw = vh * cam.aspect, wide = cam.aspect >= 0.8, span = wide ? vw * 0.46 : vw * 0.8, me = a.pick?.i === i;
-      const x0 = (wide ? vw * 0.2 : 0) + ((i - 2.5) / 6) * span, y0 = wide ? 0 : vh * 0.02, sc = Math.min(span / 6 / 0.62, vh * 0.16), x = lerp(x0, wide ? vw * 0.2 : 0, me ? pk : 0), y = lerp(y0, wide ? 0 : vh * 0.03, me ? pk : 0) - (1 - smooth(i * 0.08, 0.6 + i * 0.08, c)) * vh * 0.5 + 0.05 * Math.sin(AMB.value * 1.5 + i);
+      const x0 = (wide ? vw * 0.2 : 0) + ((i - 2.5) / 6) * span, y0 = wide ? 0 : vh * 0.02, sc = Math.min(span / 6 / 0.62, vh * 0.16), x = lerp(x0, wide ? vw * 0.2 : 0, me ? pk : 0), y = lerp(y0, wide ? 0 : vh * (cam.aspect < 0.52 ? 0.03 : -0.045), me ? pk : 0) - (1 - smooth(i * 0.08, 0.6 + i * 0.08, c)) * vh * 0.5 + 0.05 * Math.sin(AMB.value * 1.5 + i);
       F.set(x, y, -d + (me ? pk * 1.6 : 0)).applyQuaternion(cam.quaternion); R.copy(cam.position).add(F);
-      b.update({ baton: me ? 1 : 1 - pk, batonTint: 0, batonPos: R, batonQuat: cam.quaternion.clone().multiply(Q.setFromEuler(EU.set(0, 0, Math.PI / 2 - 0.14 + (me ? 0.3 * pk + 0.08 * Math.sin(AMB.value * 1.2) : 0)))), batonScale: sc * (me ? 1 + 0.7 * pk : 1) }, 1);
+      b.update({ baton: me ? 1 : 1 - pk, batonTint: 0, batonPos: R, batonQuat: cam.quaternion.clone().multiply(Q.setFromEuler(EU.set(0, 0, Math.PI / 2 - 0.14 + (me ? 0.3 * pk + 0.08 * Math.sin(AMB.value * 1.2) : 0)))), batonScale: sc * (me ? 1 + (wide || cam.aspect < 0.52 ? 0.7 : 0.1) * pk : 1) }, 1);
     });
   }
   return { update };

@@ -185,6 +185,16 @@ function show(title, sub, cls, who, pitch) {
   say.classList.add('on');
 }
 
+// 文と操作の箱が重ならないようにする。まず文字を少し小さく、それでも足りなければ箱を縮める（低い画面、ブラウザの拡大のため）
+const OPS = ['lab', 'fit', 'week', 'choose', 'end', 'mix', 'deli', 'chk', 'goods', 'cards', 'exam', 'press', 'hint', 'next', 'take'].map($), sayBox = { r: 0, b: 0 }; let fitSig = '', frames = 0;
+function fit() {
+  frames++; const ops = OPS.filter((e) => e.classList.contains('on')), say = $('say'), sig = [st.phase, st.lastIdx, innerWidth, innerHeight, ...ops.map((e) => e.id)].join(); if (sig === fitSig) return; fitSig = sig;
+  for (const e of OPS) e.style.zoom = ''; const low = ops.filter((e) => e.offsetLeft < say.offsetLeft + say.offsetWidth), top = Math.min(innerHeight, ...low.map((e) => e.offsetTop)) - 8, end = () => say.offsetTop + say.offsetHeight;
+  for (const k of [1, 0.92, 0.84, 0.76, 0.7]) { say.style.setProperty('--k', k); if (!say.classList.contains('on') || (end() <= top && [...document.querySelectorAll('#sayTitle span')].every((e) => e.getClientRects().length < 2))) break; }
+  if (say.classList.contains('on') && end() > top) for (const e of low) if (e.offsetHeight > 100) e.style.zoom = Math.max(0.6, (e.offsetTop + e.offsetHeight - end() - 8) / e.offsetHeight).toFixed(3);
+  sayBox.r = say.classList.contains('on') ? Math.max(0, ...[...say.querySelectorAll('span')].map((e) => e.offsetLeft + e.offsetWidth)) + say.offsetLeft : 0; sayBox.b = end();
+}
+
 // カードを選ぶ：伝わったか、伝わらなかったかと、その時刻だけを覚える
 function setCards(list, ask = 'どう答える？') { $('cards').firstElementChild.textContent = ask; document.querySelectorAll('#cards .card').forEach((b, i) => { b.innerHTML = list[i].t.split('|').map((w) => `<span>${w}</span>`).join(''); b.disabled = !!list[i].off; }); }
 function answer(i) {
@@ -221,10 +231,13 @@ const marks = EI.MARKS.map((m, i) => {
 });
 // 品質管理：箱の見る所
 const spots = LOOK.SPOTS.map((p, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn mark'; b.innerHTML = `<i>？</i>${p.name}`; b.onclick = () => { const t = local(); if (st.phase !== 'look' || !LOOK.seeing(t, st.look) || st.look.see.some((x) => x.i === i)) return; st.look.see.push({ i, t }); b.classList.add('heard'); b.disabled = true; }; $('marks').append(b); return b; });
-function placeMark(b, at) {   // 立体の場所を画面の場所に直す。画面の外へは出さない
-  V.set(...at).project(cam); const w = b.offsetWidth / 2 + 8;
-  b.style.transform = `translate(${THREE.MathUtils.clamp((V.x * 0.5 + 0.5) * innerWidth, w, innerWidth - w).toFixed(1)}px, ${((0.5 - V.y * 0.5) * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
+function placeMark(b, at) {   // 立体の場所を画面の場所に直す。画面の外へは出さず、左上の文と、ほかの札にも重ねない
+  V.set(...at).project(cam); const w = b.offsetWidth / 2 + 8, h = b.offsetHeight, x = THREE.MathUtils.clamp((V.x * 0.5 + 0.5) * innerWidth, w, innerWidth - w); let y = (0.5 - V.y * 0.5) * innerHeight;
+  if (x - w < sayBox.r && y - h < sayBox.b + 8) y = sayBox.b + 8 + h;
+  if (placed.at !== frames) { placed.at = frames; placed.list = []; } for (const p of placed.list) if (Math.abs(p.x - x) < p.w + w - 12 && Math.abs(p.y - y) < h + 4) y = p.y + h + 4; placed.list.push({ x, y, w });
+  b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
 }
+const placed = { at: -1, list: [] };
 // 箱を引いた量（0〜1）。奥まで入ったら、その時刻を覚える（技術営業、営業、終わりの場面で使う）
 const pullable = () => (st.phase === 'se' && SE.putting(local(), st.ans) ? st.ans.put : st.phase === 'ei' && EI.pulling(local(), st.site) ? st.site : st.phase === 'fin' && FIN.pulling(local(), st.last) ? st.last : st.phase === 'look' && LOOK.pulling(local(), st.look) ? st.look : null);
 function pull(v) { const a = pullable(); if (!a) return; a.pull = clamp01(v); if (a.pull >= 0.97) { a.pull = 1; a.done = local(); drag = null; audio.baton(); } }
@@ -265,17 +278,25 @@ function drawMix(res) {
   $('mixRes').innerHTML = [['strong', '強さ'], ['flow', '流しやすさ'], ['price', '値段']].map(([k, n]) => `<span class="${res ? (res[k] ? 'ok' : 'ng') : ''}">${n}<b>${res ? (res[k] ? '○' : '×') : '？'}</b></span>`).join('');
 }
 
-// 営業：3か所に連絡すると、使える時間の帯が出る。箱をおろす2時間を、帯が重なる所へ動かす
+// 営業：建設会社と工場に連絡すると、使える時間の帯が出る。箱をおろす2時間を、帯が重なる所へ動かす
 const PCT = (h) => ((h - DELI.H0) / (DELI.H1 - DELI.H0)) * 100;
-const rows = DELI.CALLS.map((c, i) => { const d = document.createElement('div'); d.className = 'line'; d.innerHTML = `<b>${c.name}</b><div class="track"><i style="left:${PCT(c.from)}%;width:${PCT(c.to) - PCT(c.from)}%"></i><button class="btn" type="button">連絡する</button></div>`; d.querySelector('button').onclick = () => { const t = local(); if (st.phase !== 'deli' || !DELI.calling(t, st.trip) || st.trip.call.some((x) => x.i === i)) return; st.trip.call.push({ i, t }); drawTrip(); }; $('lines').append(d); return d; });
+const rows = DELI.CALLS.map((c, i) => {
+  const d = document.createElement('div'); d.className = 'grp'; d.innerHTML = DELI.ROWS.filter((r) => r.i === i).map((r) => `<div class="line"><b>${r.name}</b><div class="track"><i style="left:${PCT(r.from)}%;width:${PCT(r.to) - PCT(r.from)}%"></i></div></div>`).join('') + `<button class="btn" type="button">${c.name}に連絡する</button>`;
+  d.querySelector('button').onclick = () => { const t = local(); if (st.phase !== 'deli' || !DELI.calling(t, st.trip) || st.trip.call.some((x) => x.i === i)) return; st.trip.call.push({ i, t }); drawTrip(); }; $('lines').append(d); return d;
+});
 for (let h = DELI.H0; h <= DELI.H1; h += 2) { const e = document.createElement('span'); e.textContent = h; e.style.left = `${PCT(h)}%`; $('hours').append(e); }
 $('hour').oninput = () => { if (st.phase !== 'deli' || !DELI.setting(local(), st.trip)) { $('hour').value = st.trip.at; return; } if (+$('hour').value !== st.trip.at) audio.tick(); st.trip.at = +$('hour').value; drawTrip(); };
 $('runTrip').onclick = () => { const t = local(); if (st.phase !== 'deli' || !DELI.setting(t, st.trip)) return; st.trip.run.push({ t, at: st.trip.at }); audio.tick(); };
 function drawTrip() { rows.forEach((d, i) => d.classList.toggle('open', st.trip.call.some((x) => x.i === i))); $('hour').value = st.trip.at; $('hourText').textContent = `${st.trip.at}時〜${st.trip.at + DELI.WORK}時`; }
 
-// 設計：図面のちがう所をタップする
-$('sheet').onclick = (e) => { const t = local(), i = e.target.dataset?.i; if (st.phase !== 'check' || !CHECK.looking(t, st.chk)) return; if (i === undefined) { st.chk.miss = t; return; } if (st.chk.found.some((f) => f.i === +i)) return; st.chk.found.push({ i: +i, t }); drawCheck(); };
-function drawCheck() { document.querySelectorAll('#sheet .fix').forEach((g, i) => g.classList.toggle('on', st.chk.found.some((f) => f.i === i))); document.querySelectorAll('#rules li').forEach((li, i) => li.classList.toggle('on', st.chk.found.some((f) => f.i === i))); $('sheet').classList.remove('okd'); }
+// 設計：図面のまちがっている所を押す
+const picks = [...document.querySelectorAll('#sheet .pick')], fixes = document.querySelectorAll('#sheet .fix'), rules = document.querySelectorAll('#rules li');
+function check(i) { const t = local(), a = st.chk; if (st.phase !== 'check' || !CHECK.looking(t, a) || [...a.found, ...a.miss].some((x) => x.i === i)) return; (i < 3 ? a.found : a.miss).push({ i, t }); drawCheck(); }
+picks.forEach((p, i) => { p.onclick = () => check(i); p.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); check(i); } }; });
+function drawCheck(hint) {
+  const got = (i) => st.chk.found.some((f) => f.i === i); fixes.forEach((g, i) => g.classList.toggle('on', got(i))); rules.forEach((li, i) => { li.classList.toggle('on', got(i)); li.classList.toggle('hint', hint === i); });
+  picks.forEach((p, i) => { p.classList.toggle('got', got(i)); p.classList.toggle('fine', st.chk.miss.some((x) => x.i === i)); p.classList.toggle('hint', hint === i); }); $('chkNo').textContent = `${st.chk.found.length} / 3`;
+}
 
 // ---------- ボタン ----------
 function setSound(on) { if (on) audio.start(); else audio.mute(true); $('sound').textContent = on ? '音：あり' : '音：なし'; }
@@ -477,13 +498,13 @@ function frame(at) {
       if (st.phase === 'mix') drawMix(v.res);
     }
     for (const [id, p] of [['mix', 'mix'], ['deli', 'deli'], ['chk', 'check']]) { $(id).classList.toggle('on', st.phase === p && !!v.panel); $(id).classList.toggle('busy', !!v.busy); }
-    if (st.phase === 'deli') $('deli').classList.toggle('ready', st.trip.call.length === 3 && (DELI.setting(t, a) || !!v.busy));
-    if (st.phase === 'check') $('sheet').classList.toggle('okd', CHECK.done(t, a));
+    if (st.phase === 'deli') $('deli').classList.toggle('ready', st.trip.call.length === DELI.CALLS.length && (DELI.setting(t, a) || !!v.busy));
+    if (st.phase === 'check') { $('chk').classList.toggle('okd', CHECK.done(t, a)); if (st.tip !== v.tip) { st.tip = v.tip; drawCheck(v.tip); } }
     const ask = st.phase === 'look' && LOOK.seeing(t, a); spots.forEach((b, i) => { b.classList.toggle('on', ask); if (ask) placeMark(b, LOOK.SPOTS[i].at); });
     $('hint').textContent = v.hint || $('hint').textContent; $('hint').classList.toggle('on', !!v.hint); renderer.domElement.style.cursor = pullable() ? 'grab' : '';
     $('take').classList.toggle('on', !!v.take); $('take').textContent = '次のバトンを受けとる'; document.body.classList.add('relay', 'day');
   }
-  audio.set(s);
+  fit(); audio.set(s);
   draw(st.phase === 'next' ? FROM[st.job] : st.phase, st.phase === 'next' ? st.leave : t, clock, s);
 }
 
@@ -493,8 +514,8 @@ function preset(job) {
   if (job === 1) st.town = { hear: [16.8, 20, 23].map((t, i) => ({ i, t })) };
   if (job === 2) st.ans = { pick: [{ i: 1, t: 5 }], ok: [10, 15, 20], miss: [], put: { pull: 1, done: 26 } };
   if (job === 3) st.lab = { set: [{ t: 15, th: 1, re: 1 }], test: [{ t: 16, th: 1, re: 1 }] };
-  if (job === 4) st.site = { hear: [0, 1, 2].map((i) => ({ i, t: 11 + i * 3 })), pull: 1, done: 26 }; if (job === 4) st.trip = { call: [0, 1, 2].map((i) => ({ i, t: 6 + i * 4 })), at: 10, run: [{ t: 20, at: 10 }] };
-  if (job === 5) st.chk = { found: [0, 1, 2].map((i) => ({ i, t: 6 + i * 4 })), miss: null };
+  if (job === 4) st.site = { hear: [0, 1, 2].map((i) => ({ i, t: 11 + i * 3 })), pull: 1, done: 26 }; if (job === 4) st.trip = { call: [0, 1].map((i) => ({ i, t: 6 + i * 4 })), at: 10, run: [{ t: 20, at: 10 }] };
+  if (job === 5) st.chk = { found: [0, 1, 2].map((i) => ({ i, t: 6 + i * 4 })), miss: [] };
   if (job === 5) st.plan = { s0: 0, dir: 1, trace: 1, traced: 8, fit: [{ mm: 10, t: 21 }] };
   if (job === 6) st.week = { plan, run: [{ t: 14, plan }], call: 1 };
   if (job === 7) st.exam = { hold: null, rel: null, ends: [12, 16, 20], miss: null, stop: 27 };

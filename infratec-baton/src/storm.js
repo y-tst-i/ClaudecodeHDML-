@@ -32,7 +32,7 @@ export function view(t, a) {
   if (t >= batonAt(a)) return { key: 7, title: 'この依頼を、\n6つの仕事でつなぐ。', sub: '最初のバトンは、技術営業へ。', take: t > batonAt(a) + 0.8, relay: 1 };
   if (t >= reqAt(a)) return { key: 6, title: '「早く、\n元に戻してほしい。」', sub: '町の役所から、依頼が届いた。', cls: 'req', good: 1 };
   if (a.hear.length) { const h = a.hear.at(-1), v = VOICES[h.i]; return { key: 'v' + h.i, who: v.name, title: v.title, sub: v.sub, pitch: v.pitch }; }
-  return { key: 5, title: '町の人に、\n話を聞こう。', sub: '道の両側で、3人が困っている。', hint: '「！」の人をタップ' };
+  return { key: 5, title: '町の人に、\n話を聞こう。', sub: '道の両側で、3人が困っている。', hint: '「！」の人を押す' };
 }
 const ease = (x) => 1 - (1 - clamp01(x)) ** 3;
 export function state(t, a) {

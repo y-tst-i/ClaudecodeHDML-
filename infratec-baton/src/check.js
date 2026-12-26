@@ -2,26 +2,27 @@ import { smooth } from './town.js';
 import * as DS from './ds.js';
 
 // 4つ目の仕事「設計」の後半：図面を見直して、まちがいを3つ見つける（図面は index.html の SVG）。
-//   a = { found: [{ i: どのまちがい, t }], miss: 最後にちがう所を押した時刻 | null }
-export const newCheck = () => ({ found: [], miss: null });
+//   a = { found: [{ i: どのまちがい 0〜2, t }], miss: [{ i: 合っている所 3〜6, t }] }
+export const newCheck = () => ({ found: [], miss: [] });
 const I1 = 4.8, REACT = 3.8, OKT = 4.8;
 export const FIX = [
-  { title: '「1,900」ではなく、\n「1,990」。', sub: 'このままつくると、大きなすき間ができる。' },
-  { title: 'つなぎ目は、\n「50」ではなく「5」。', sub: '1けたちがうだけで、箱が収まらない。' },
-  { title: '上の鉄筋が、\n抜けていた。', sub: '車の重さを、いちばん受ける所。' },
+  { title: '見つけた。\n正しくは「1,990」。', sub: '1,900のままつくると、大きなすき間ができる。' },
+  { title: '見つけた。\nつなぎ目は「5」。', sub: '50のままだと、箱が現場に収まらない。' },
+  { title: '見つけた。\n上の鉄筋がない。', sub: '車の重さを受ける所。このままだと、こわれる。' },
 ];
 const okAt = (a) => (a.found.length === 3 ? a.found[2].t + REACT : Infinity);
 export const looking = (t, a) => t >= I1 && a.found.length < 3;
 export const done = (t, a) => t >= okAt(a);
 export const stops = (a) => [I1, ...(okAt(a) < Infinity ? [okAt(a), okAt(a) + OKT] : [])];
 export function view(t, a) {
-  if (t < I1) return { key: 'i0', title: '工場へ送る前に、\nもう一度見直す。', sub: '図面のまちがいは、そのまま製品になってしまう。' };
+  if (t < I1) return { key: 'i0', title: '工場へ送る前に、\n図面をもう一度見直す。', sub: 'まちがいがあると、そのまま製品になってしまう。' };
   const l = a.found.at(-1), n = a.found.length, e = t - okAt(a);
   if (e >= OKT) return { key: 'e1', title: 'この図面で、\n工場が動きだす。', sub: '次のバトンは、製造管理へ。', take: e > OKT + 0.8 };
-  if (e >= 0) return { key: 'e0', title: 'まちがいは、\nもうない。', sub: '自分で見て、先輩にも見てもらう。それが設計。', panel: 1, good: 1 };
-  if (a.miss !== null && (!l || a.miss > l.t)) return { key: 'm' + a.miss, title: 'そこは、\n合っている。', sub: '下の「決めたこと」と、くらべてみよう。', panel: 1, bad: 1 };
-  if (l) return { key: 'f' + n, who: `${n} / 3`, title: FIX[l.i].title, sub: FIX[l.i].sub, panel: 1, good: 1 };
-  return { key: 'q', title: '図面の中に、\nまちがいが3つ。', sub: '「決めたこと」とくらべて、ちがう所をタップ。', panel: 1 };
+  if (e >= 0) return { key: 'e0', title: 'まちがいは、\nもうない。', sub: '最後に、先輩にも見てもらう。', panel: 1, good: 1 };
+  const m = a.miss.at(-1), tip = t - Math.max(okAt(a) === Infinity ? 0 : t, I1, l?.t ?? 0, m?.t ?? 0) > 9 ? [0, 1, 2].find((i) => !a.found.some((f) => f.i === i)) : undefined;   // 9秒手が止まったら、次に見る所を光らせる
+  if (m && (!l || m.t > l.t)) return { key: 'm' + m.t, title: 'そこは、\n合っている。', sub: '「正しい内容」とちがう所を、押そう。', panel: 1, bad: 1, tip };
+  if (l) return { key: 'f' + n, who: `${n} / 3`, title: FIX[l.i].title, sub: FIX[l.i].sub, panel: 1, good: 1, tip };
+  return { key: 'q', title: '図面の中に、\nまちがいが3つある。', sub: '「正しい内容」とちがう所を、押そう。', panel: 1, tip };
 }
 export const state = (t, a) => ({ night: 0, day: 1, flash: 0, rain: 0, level: 0, flood: 0, pad: 0.05, baton: smooth(-0.2, 1.2, t - okAt(a) - OKT), batonTint: 4 });
 // うしろの絵は「ぴったり収まった」所のまま

@@ -61,31 +61,31 @@
 
     <!-- 営業：届ける時間 -->
     <div id="deli" class="box">
-      <p>箱を届ける日の予定</p>
+      <p>箱を届ける日の予定表</p>
       <div id="lines"></div>
       <div class="line now"><b>おろす</b><div class="track"><input id="hour" type="range" min="7" max="15" step="1" value="7" aria-label="箱をおろし始める時間"></div></div>
       <div class="line foot"><b>時</b><div class="track" id="hours"></div></div>
       <button id="runTrip" class="btn primary" type="button"><span id="hourText"></span>　で手配する</button>
     </div>
 
-    <!-- 設計：図面の見直し。data-i がまちがいの所 -->
+    <!-- 設計：図面の見直し。点線の所（.pick）が押せる。data-i 0〜2 がまちがいの所、3〜6 は合っている所 -->
     <div id="chk" class="box">
-      <svg id="sheet" viewBox="0 0 360 264" role="img" aria-label="製品の図面">
-        <rect width="360" height="264" fill="#fdfcf7"/>
+      <p>まちがっている所を、3つ押す<b id="chkNo"></b></p>
+      <svg id="sheet" viewBox="6 6 348 252" role="group" aria-label="製品の図面">
         <path d="M0 24H360M0 48H360M0 72H360M0 96H360M0 120H360M0 144H360M0 168H360M0 192H360M0 216H360M0 240H360M24 0V264M48 0V264M72 0V264M96 0V264M120 0V264M144 0V264M168 0V264M192 0V264M216 0V264M240 0V264M264 0V264M288 0V264M312 0V264M336 0V264" stroke="#dde8f0" fill="none"/>
-        <text x="12" y="22" class="t">製品の図面</text>
+        <text x="12" y="24" class="t">製品の図面</text>
         <g stroke="#26344a" stroke-width="2"><path d="M96 40H264V144H96Z" fill="#d4d1c8"/><path d="M128 60H232L244 72V112L232 124H128L116 112V72Z" fill="#fdfcf7"/></g>
-        <g fill="#c4521f"><circle cx="106" cy="64" r="3"/><circle cx="106" cy="80" r="3"/><circle cx="106" cy="96" r="3"/><circle cx="106" cy="112" r="3"/><circle cx="106" cy="134" r="3"/><circle cx="254" cy="64" r="3"/><circle cx="254" cy="80" r="3"/><circle cx="254" cy="96" r="3"/><circle cx="254" cy="112" r="3"/><circle cx="254" cy="134" r="3"/><circle cx="124" cy="134" r="3"/><circle cx="142" cy="134" r="3"/><circle cx="160" cy="134" r="3"/><circle cx="180" cy="134" r="3"/><circle cx="200" cy="134" r="3"/><circle cx="218" cy="134" r="3"/><circle cx="236" cy="134" r="3"/></g>
+        <g fill="#c4521f"><circle cx="106" cy="68" r="3"/><circle cx="106" cy="82" r="3"/><circle cx="106" cy="96" r="3"/><circle cx="106" cy="110" r="3"/><circle cx="254" cy="68" r="3"/><circle cx="254" cy="82" r="3"/><circle cx="254" cy="96" r="3"/><circle cx="254" cy="110" r="3"/><circle cx="106" cy="134" r="3"/><circle cx="124" cy="134" r="3"/><circle cx="142" cy="134" r="3"/><circle cx="160" cy="134" r="3"/><circle cx="180" cy="134" r="3"/><circle cx="200" cy="134" r="3"/><circle cx="218" cy="134" r="3"/><circle cx="236" cy="134" r="3"/><circle cx="254" cy="134" r="3"/></g>
         <g stroke="#26344a" stroke-width="2" fill="#d4d1c8"><path d="M20 176H122V216H20Z"/><path d="M130 176H232V216H130Z"/><path d="M240 176H340V216H240Z"/></g>
-        <g class="n"><text x="71" y="202">2,000</text><text x="181" y="202">2,000</text><text x="290" y="202" class="wrong" id="w0">1,900</text></g>
-        <g class="s"><path d="M126 220V230M236 220V230" stroke="#26344a"/><text x="126" y="246">つなぎ目 5</text><text x="236" y="246" class="wrong" id="w1">つなぎ目 50</text></g>
-        <g class="fix"><path d="M264 197H316" stroke="#d8321e" stroke-width="2"/><text x="290" y="168" class="red">1,990</text><rect x="246" y="180" width="88" height="32" rx="16"/></g>
-        <g class="fix"><path d="M264 241H284" stroke="#d8321e" stroke-width="2"/><text x="312" y="247" class="red">5</text><rect x="196" y="231" width="100" height="22" rx="11"/></g>
-        <g class="fix"><g fill="#d8321e" stroke="none"><circle cx="106" cy="50" r="3.500"/><circle cx="124" cy="50" r="3.500"/><circle cx="142" cy="50" r="3.500"/><circle cx="160" cy="50" r="3.500"/><circle cx="180" cy="50" r="3.500"/><circle cx="200" cy="50" r="3.500"/><circle cx="218" cy="50" r="3.500"/><circle cx="236" cy="50" r="3.500"/><circle cx="254" cy="50" r="3.500"/></g><rect x="90" y="36" width="180" height="28" rx="14"/></g>
-        <g class="stamp" transform="translate(312 84) rotate(-10)"><circle r="30"/><text y="8">確認</text></g>
-        <rect data-i="0" x="240" y="156" width="112" height="62" fill="transparent"/><rect data-i="1" x="188" y="220" width="132" height="44" fill="transparent"/><rect data-i="2" x="88" y="28" width="184" height="40" fill="transparent"/>
+        <g class="n"><text x="71" y="203">2,000</text><text x="181" y="203">2,000</text><text x="290" y="203">1,900</text></g>
+        <g class="s"><path d="M126 217V226M236 217V226" stroke="#26344a"/><text x="118" y="243">つなぎ目</text><text x="154" y="243">5</text><text x="226" y="243">つなぎ目</text><text x="263" y="243">50</text></g>
+        <g class="fix"><path d="M262 197H318"/><text x="290" y="169">1,990</text></g>
+        <g class="fix"><path d="M253 239H273"/><text x="300" y="245">5</text></g>
+        <g class="fix"><g><circle cx="106" cy="50" r="3"/><circle cx="124" cy="50" r="3"/><circle cx="142" cy="50" r="3"/><circle cx="160" cy="50" r="3"/><circle cx="180" cy="50" r="3"/><circle cx="200" cy="50" r="3"/><circle cx="218" cy="50" r="3"/><circle cx="236" cy="50" r="3"/><circle cx="254" cy="50" r="3"/></g></g>
+        <rect class="pick" data-i="0" x="240" y="176" width="100" height="40" tabindex="0" role="button" aria-label="1本だけ短い箱の長さ"/><rect class="pick" data-i="1" x="192" y="224" width="88" height="28" tabindex="0" role="button" aria-label="2つ目のつなぎ目"/><rect class="pick" data-i="2" x="99" y="43" width="162" height="14" tabindex="0" role="button" aria-label="上の鉄筋"/><rect class="pick" data-i="3" x="20" y="176" width="102" height="40" tabindex="0" role="button" aria-label="1つ目の箱の長さ"/><rect class="pick" data-i="4" x="130" y="176" width="102" height="40" tabindex="0" role="button" aria-label="2つ目の箱の長さ"/><rect class="pick" data-i="5" x="82" y="224" width="88" height="28" tabindex="0" role="button" aria-label="1つ目のつなぎ目"/><rect class="pick" data-i="6" x="99" y="127" width="162" height="14" tabindex="0" role="button" aria-label="下の鉄筋"/>
+        <g class="stamp" transform="translate(312 92) rotate(-10)"><circle r="30"/><text y="8">確認</text></g>
       </svg>
-      <ul id="rules"><li>長さは、2,000と2,000と1,990</li><li>つなぎ目は、どちらも5</li><li>鉄筋（赤い点）は、上下左右に</li></ul>
+      <div id="rules"><b>正しい内容</b><ul><li>長さは、2,000・2,000・1,990</li><li>つなぎ目は、2つとも5</li><li>鉄筋（赤い点）は、上・下・左・右</li></ul></div>
     </div>
 
     <div id="fit">

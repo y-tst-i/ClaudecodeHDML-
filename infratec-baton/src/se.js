@@ -79,7 +79,7 @@ export function state(t, a) {
 export function camParams(t, a, aspect) {
   const wide = aspect >= 0.8, tv = 0.5735, k = smooth(0, 2.2, t - thinAt(a));
   const dist = Math.max(3.9 / (tv * aspect), 7.8) * (1 - 0.1 * k), yaw = 0.1 + Math.sin(AMB.value * 0.13) * 0.05, w = dist * tv * aspect;
-  return { yaw, pitch: 0.46 - 0.06 * k, dist, x: (wide ? 1.75 - w * 0.17 : 1.26) + 0.3 * k, y: wide ? 0.35 : 0.2, z: 1.0 + 0.9 * k };
+  return { yaw, pitch: 0.46 - 0.06 * k, dist, x: (wide ? 1.75 - w * 0.17 : 1.26) + 0.3 * k, y: wide ? 0.35 : aspect < 0.52 ? 0.2 : 0.7, z: 1.0 + 0.9 * k };   // 短い画面のスマホは、人を文の下まで下げる
 }
 
 // ---------- 立体 ----------

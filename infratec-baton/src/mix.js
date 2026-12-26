@@ -15,11 +15,11 @@ const I1 = 4.8, ASK = 10.0, RUN = 3.6, OKT = 4.6, MANY = 6.2;
 export const judge = ({ w, c }) => ({ strong: c >= w, flow: w > 0, price: c < 2 });
 const why = (r) => { const j = judge(r); return !j.flow ? 'flow' : !j.strong ? (r.w === 2 ? 'wet' : 'poor') : !j.price ? 'price' : 'ok'; };
 const SAY = {
-  flow: ['型のすみまで、\n流れない。', '水が少ないと、かたくて流しにくい。'],
-  wet: ['重さに、\n耐えられない。', '水が多いと、固まったあとに弱くなる。'],
-  poor: ['重さに、\n耐えられない。', 'セメントが少ないと、砂や砂利がくっつかない。'],
-  price: ['丈夫だけれど、\n高すぎる。', 'セメントを増やすほど、値段も上がる。'],
-  ok: ['丈夫で、流れて、\n高くない。', '3つがそろう、まぜ方が見つかった。'],
+  flow: ['かたくて、型のすみまで\n流れない。', '水が少ないと、流しにくくなる。'],
+  wet: ['おもりをのせたら、\nこわれた。', '水が多いと、固まったあとに弱くなる。'],
+  poor: ['おもりをのせたら、\nこわれた。', 'セメントが少ないと、砂や砂利がくっつかない。'],
+  price: ['強いけれど、\n値段が高すぎる。', 'セメントを増やすほど、値段も上がる。'],
+  ok: ['強くて、流しやすい。\n値段も高すぎない。', '3つとも合格のまぜ方が、見つかった。'],
 };
 const okAt = (a) => { const l = a.run.at(-1); return l && why(l) === 'ok' ? l.t + RUN : Infinity; };
 export const busy = (t, a) => t < ASK || t < (a.run.at(-1)?.t ?? -9) + RUN || okAt(a) < Infinity;
@@ -27,13 +27,13 @@ export const stops = (a) => [I1, ASK, ...(okAt(a) < Infinity ? [okAt(a) + OKT, o
 export const then = (t, a) => (t >= okAt(a) + OKT + MANY ? 'dev' : null);
 export function view(t, a) {
   if (t < 0.7) return { key: '-' };
-  if (t < I1) return { key: 'i0', who: '総合技術研究所の試験室', title: 'この町の工事より、\nずっと前。', sub: '設計と開発がいる部署。新しい箱を、材料から考える。' };
-  if (t < ASK) return { key: 'i1', title: 'コンクリートは、\nまぜ方で変わる。', sub: 'セメント、水、砂、砂利。その割合で、強さが決まる。' };
+  if (t < I1) return { key: 'i0', who: '総合技術研究所の試験室', title: '話は、町の工事より\nずっと前にもどる。', sub: '総合技術研究所が、新しい箱を材料から考えている。' };
+  if (t < ASK) return { key: 'i1', title: 'コンクリートは、\nまぜ方で変わる。', sub: 'セメント、水、砂、砂利。割合で、強さが変わる。' };
   const l = a.run.at(-1), n = a.run.length, e = t - okAt(a);
-  if (e >= OKT) return { key: 'e1', title: '本当の開発は、\nこれを何十回も\nくり返す。', sub: 'セメントを使わない製品では、3年で100〜200種類を試した。' };
+  if (e >= OKT) return { key: 'e1', title: '実際の開発では、\nこれを何十回も\nくり返す。', sub: 'ある新製品では、3年で100〜200種類を試した。' };
   if (l && t < l.t + RUN) return { key: 'run' + n, who: `${n}回目の試験`, title: t < l.t + 1.3 ? 'まぜる。' : 'まぜて、試す。', sub: '流れ方を見て、固めて、重さをかける。', panel: 1, busy: 1 };
   if (l) { const k = why(l); return { key: 'r' + n, who: `${n}回目の試験`, title: SAY[k][0], sub: SAY[k][1], panel: k === 'ok' ? 0 : 1, good: k === 'ok', bad: k !== 'ok', res: judge(l) }; }
-  return { key: 'q', title: 'ちょうどいい\nまぜ方を探す。', sub: '丈夫で、よく流れて、高くなりすぎない。', panel: 1 };
+  return { key: 'q', title: 'ちょうどいい\nまぜ方を探す。', sub: '量を選んで、試す。目標は、3つとも○。', panel: 1 };
 }
 export const state = () => ({ night: 0, day: 1, flash: 0, rain: 0, level: 0, flood: 0, pad: 0.05, baton: 0, work: 0.35 });
 export function camParams(t, a, aspect) {

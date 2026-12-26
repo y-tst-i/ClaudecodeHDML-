@@ -27,7 +27,7 @@ export function view(t, a) {
   if (a.done === null) return { key: 'q', title: '長さを測る。', sub: '図面の数字は、1,990mm。', hint: 'メジャーを、右へ引っぱる' };
   if (t < seeAt(a)) return { key: 'n', title: 'ぴったり、\n1,990mm。', sub: '図面の数字と、同じだった。', good: 1 };
   if (t >= endAt(a)) return { key: 'e', title: '見える所は、合格。\nでも、中身は？', sub: '町へ届ける箱を、割って確かめるわけにはいかない。' };
-  const l = a.see.at(-1); return l ? { key: 's' + a.see.length, title: SPOTS[l.i].title, sub: SPOTS[l.i].sub, good: 1, hint: a.see.length < 3 ? `あと${3 - a.see.length}か所` : '' } : { key: 's', title: '次は、\n表面を見る。', sub: '欠けや、ひびがないか。', hint: '3か所をタップ' };
+  const l = a.see.at(-1); return l ? { key: 's' + a.see.length, title: SPOTS[l.i].title, sub: SPOTS[l.i].sub, good: 1, hint: a.see.length < 3 ? `あと${3 - a.see.length}か所` : '' } : { key: 's', title: '次は、\n表面を見る。', sub: '欠けや、ひびがないか。', hint: '3か所を押して、確かめる' };
 }
 export const state = () => ({ night: 0, day: 1, flash: 0, rain: 0, level: 0, flood: 0, pad: 0.05, baton: 0, work: 0.7 });
 export function camParams(t, a, aspect) {

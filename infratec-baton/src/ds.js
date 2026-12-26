@@ -30,7 +30,7 @@ export function view(t, a) {
   if (t < T0) return { key: 'i0', who: '総合技術研究所', title: '現場に合わせて、\n製品の図面を引く。', sub: '注文書と、現場の寸法が届いた。' };
   if (a.traced === null) return { key: 'q', title: '箱の形を、\n指でなぞる。', sub: '点線の、どこから始めてもいい。', hint: '点線をなぞる' };
   const d = t - a.traced, l = a.fit.at(-1), e = t - okAt(a);
-  if (d < RISE) return { key: 'r', title: '線が、\n製品になる。', sub: '壁の厚さも鉄筋も、計算して決めた線。' };
+  if (d < RISE) return { key: 'r', title: '図面の線が、\nそのまま製品になる。', sub: '壁の厚さも鉄筋の量も、計算して決めている。' };
   if (d < RISE + LAY) return { key: 'l', title: 'つないでみると、\n3本目が入らない。', sub: 'つなぎ目は、1か所で5mmずつ伸びる。' };
   if (e >= 0) return { key: 'e0', title: 'ぴったり、\n収まった。', sub: 'つなぎ目2つ分の10mmを、図面で先に見ておく。', good: 1 };
   if (l && t < l.t + DROP) return { key: 'd' + a.fit.length, title: `3本目を、\n${l.mm}mm短くする。`, sub: '図面の上で、もう一度つなぐ。', panel: 1, busy: 1 };

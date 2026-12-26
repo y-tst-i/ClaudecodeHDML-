@@ -22,22 +22,22 @@ const okAt = (a) => { const l = a.test.at(-1); return l && good(judge(l)) ? l.t 
 const SAY = {
   crack2: ['また、ひびが入った。', 'まだ、弱い。もっと丈夫にしたい。'],
   crack1: ['おしい。\n細いひびが残った。', 'あと少しだけ、丈夫にしたい。'],
-  heavy: ['丈夫だけど、\n重すぎる。', '工場から運べない。つくった後のことも考える。'],
-  rebar: ['こわれない。\n鉄筋で、支えた。', '壁の厚さはそのままで、鉄筋を特別に組んだ箱。'],
+  heavy: ['丈夫だけど、\n重すぎる。', 'これでは、工場からトラックで運べない。'],
+  rebar: ['こわれない。\n鉄筋で、支えた。', '壁の厚さはそのままで、鉄筋を増やした箱。'],
   thick: ['こわれない。\n厚い壁で、支えた。', '壁を厚くして、鉄筋も足した箱。'],
 };
 export const stops = (a) => [DEEP, THIN, ASK, ...(okAt(a) < Infinity ? [okAt(a) + OKT, okAt(a) + OKT + TWO] : [])];
 export function view(t, a) {
   if (t < 0.7) return { key: '-' };
-  if (t < DEEP) return { key: 'i0', who: '総合技術研究所の試験室', title: '材料の次は、\n箱の形を試す。', sub: '本物の車を通して、どこまで耐えるかを見る。' };
-  if (t < THIN) return { key: 'i1', title: '上の土が厚いと、\n重さが散る。', sub: '車の重さは、土の中で広がって、箱に届く。' };
-  if (t < ASK) return { key: 'i2', title: '土がうすいと、\n重さがじかにかかる。', sub: '道のすぐ下に置く箱は、ここがむずかしい。' };
+  if (t < DEEP) return { key: 'i0', who: '総合技術研究所の試験室', title: '材料の次は、\n箱の形を考える。', sub: 'トラックを通して、こわれないかを確かめる。' };
+  if (t < THIN) return { key: 'i1', title: '箱の上の土が厚いと、\n車の重さは広がる。', sub: '土の中で分かれるので、箱にかかる力は小さくなる。' };
+  if (t < ASK) return { key: 'i2', title: '土がうすいと、\n重さがそのままかかる。', sub: '今回の箱は、道のすぐ下。もっと丈夫にしたい。' };
   const e = t - okAt(a), l = a.test.at(-1), run = l && t < l.t + RUN;
   if (e >= OKT + TWO) return { key: 'e2', title: 'この箱が、\nあの町へ届く。', sub: '次のバトンは、営業へ。', take: e > OKT + TWO + 0.8 };
-  if (e >= OKT) return { key: 'e1', title: '答えは、\n1つじゃなかった。', sub: '厚い壁と、特別な鉄筋。どちらも実際につくる箱。' };
-  if (run) return { key: 'run' + a.test.length, who: '試験', title: 'トラックを通す。', sub: '道のすぐ下で、重さを受けとめられるか。', panel: 1, busy: 1 };
+  if (e >= OKT) return { key: 'e1', title: 'こわれない箱は、\nもう1種類ある。', sub: judge(l) === 'thick' ? '壁の厚さはそのままで、鉄筋を増やした箱。' : '鉄筋は少なめで、壁を厚くした箱。' };
+  if (run) return { key: 'run' + a.test.length, who: '試験', title: 'トラックを通す。', sub: '箱は、トラックの重さに耐えられるか。', panel: 1, busy: 1 };
   if (l) { const k = judge(l); return { key: 'r' + a.test.length, title: SAY[k][0], sub: SAY[k][1], panel: good(k) ? 0 : 1, kind: k }; }
-  return { key: 'q', title: 'ふつうの箱では、\nひびが入った。', sub: '運べる重さのままで、こわれない箱にする。', panel: 1 };
+  return { key: 'q', title: 'ふつうの箱では、\nひびが入った。', sub: '壁と鉄筋を変えて、もう一度トラックを通そう。', panel: 1 };
 }
 // 音と、バトンの状態
 export const state = (t, a) => ({ night: 0, day: 1, flash: 0, rain: 0, level: 0, flood: 0, pad: 0.05, baton: smooth(OKT + TWO - 0.2, OKT + TWO + 1.2, t - okAt(a)), batonTint: 2 });
@@ -84,7 +84,7 @@ export function createDev(paint) {
   for (const [p, x, ry] of [[you, -1.42, 0.9 + Math.PI / 2], [mate, 1.62, -0.9 - Math.PI / 2]]) { p.g.position.set(x, 0, 2.3); p.g.rotation.y = ry; p.g.scale.setScalar(1.45); scene.add(p.g); }
   const ty = label('あなた', true), tm = label('設計'); for (const [s, p] of [[ty, you], [tm, mate]]) { s.scale.multiplyScalar(1.3); s.position.set(p.g.position.x, 1.3, 2.3); scene.add(s); }
 
-  const tags = [label('鉄筋を特別に組んだ箱', true), label('壁を厚くした箱', true)]; for (const s of tags) { s.scale.multiplyScalar(1.5); scene.add(s); }
+  const tags = [label('鉄筋を増やした箱', true), label('壁を厚くした箱', true)]; for (const s of tags) { s.scale.multiplyScalar(1.5); scene.add(s); }
   const baton = createBaton(); scene.add(baton.group);
 
   const o = new THREE.Object3D();
@@ -92,7 +92,7 @@ export function createDev(paint) {
     // ---------- 箱の形（変えた時は 0.35 秒で変わる） ----------
     const e = t - okAt(a), n = a.set.length, cur = now(a), prev = a.set[n - 2] ?? { th: 0, re: 0 };
     let th = n ? THREE.MathUtils.lerp(prev.th, cur.th, smooth(0, 0.35, t - cur.t)) : 0, re = cur.re;
-    if (e >= OKT) { const kind = judge(a.test.at(-1)), u = (e - OKT) / 1.9, first = kind === 'thick' ? 1 : 0, w = smooth(0.75, 1, u % 1), i = Math.floor(u), at = (j) => (j + first) % 2; th = THREE.MathUtils.lerp(at(i), at(i + 1), w); re = th > 0.5 ? 1 : 2; if (e > OKT + TWO) { th = 1; re = 1; } }   // 2つの答えを、かわるがわる見せる
+    if (e >= OKT) { const kind = judge(a.test.at(-1)), u = (e - OKT) / 1.9, first = kind === 'thick' ? 1 : 0, w = smooth(0.75, 1, u % 1), i = Math.floor(u), at = (j) => ((j ? 1 : 0) + first) % 2; th = THREE.MathUtils.lerp(at(i), at(i + 1), w); re = th > 0.5 ? 1 : 2; const z = smooth(0, 0.35, e - OKT - TWO); th = THREE.MathUtils.lerp(th, 1, z); if (z > 0.5) re = 1; }   // 見つけた箱 → もう1種類の箱 → 町へ届く箱（厚い壁）
     const T = th < 1 ? 0.2 + 0.11 * th : 0.31 + 0.16 * (th - 1), W = IW + 2 * T, H = IH + 2 * T, C = 0.16;
     if (Math.abs(T - built) > 1e-4) { box.geometry.dispose(); box.geometry = boxGeo(W, H, T, C, 2 * Z); built = T; }
     const top = box.position.y + H, c = THREE.MathUtils.lerp(0.95, 0.1, smooth(THIN - 0.2, THIN + 1.1, t));
